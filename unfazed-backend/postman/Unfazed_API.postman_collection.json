@@ -1,0 +1,56 @@
+{
+  "info": {
+    "name": "Unfazed API",
+    "description": "Postman collection for the Unfazed Therapist Platform",
+    "_postman_id": "unfazed-api-v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "BASE_URL", "value": "http://localhost:5000", "type": "string" },
+    { "key": "TOKEN",    "value": "",                      "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /api/health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth (Module 1 – placeholder)",
+      "item": [
+        {
+          "name": "POST /api/auth/register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dr. Priya Sharma\",\n  \"email\": \"priya@example.com\",\n  \"password\": \"Test@1234\",\n  \"role\": \"therapist\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/auth/register"
+          }
+        },
+        {
+          "name": "POST /api/auth/login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"priya@example.com\",\n  \"password\": \"Test@1234\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/auth/login"
+          }
+        }
+      ]
+    }
+  ]
+}
