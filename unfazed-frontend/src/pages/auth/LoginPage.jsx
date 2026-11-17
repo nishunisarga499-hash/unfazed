@@ -26,7 +26,13 @@ const LoginPage = () => {
       login(user, token);
       navigate(user.role === 'therapist' ? '/dashboard' : '/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Try again.');
+      if (!err.response) {
+        setError(
+          'Network Error: Unable to reach the backend server at http://localhost:5000. Please ensure the backend is running (cd unfazed-backend && npm run dev).'
+        );
+      } else {
+        setError(err.response?.data?.message || 'Login failed. Please check your credentials and try again.');
+      }
     } finally {
       setLoading(false);
     }

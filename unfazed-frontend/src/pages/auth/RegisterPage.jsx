@@ -47,11 +47,19 @@ const RegisterPage = () => {
       login(user, token);
       navigate('/dashboard');
     } catch (err) {
-      const apiErrors = err.response?.data?.errors;
-      if (Array.isArray(apiErrors) && apiErrors.length > 0) {
-        setError(apiErrors.map((e) => e.message || e).join(', '));
+      if (!err.response) {
+        setError(
+          'Network Error: Unable to reach the backend server at http://localhost:5000. Please ensure the backend is running (cd unfazed-backend && npm run dev).'
+        );
       } else {
-        setError(err.response?.data?.message || 'Registration failed. Try again.');
+        const apiErrors = err.response?.data?.errors;
+        if (Array.isArray(apiErrors) && apiErrors.length > 0) {
+          setError(apiErrors.map((e) => e.message || e).join(', '));
+        } else {
+          setError(
+            err.response?.data?.message || 'Registration failed. Please check your details and try again.'
+          );
+        }
       }
     } finally {
       setLoading(false);
