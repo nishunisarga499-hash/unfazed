@@ -10,6 +10,7 @@ const errorHandler = require('./middleware/errorHandler');
 const healthRouter = require('./routes/health');
 const authRouter = require('./routes/auth');
 const therapistsRouter = require('./routes/therapists');
+const schedulingRouter = require('./routes/scheduling');
 
 const app = express();
 
@@ -46,8 +47,8 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/therapists', therapistsRouter);
-// Aliases for backwards compatibility with earlier setup
-app.use('/api/therapist', therapistsRouter);
+app.use('/api/therapist', therapistsRouter); // Alias
+app.use('/api/scheduling', schedulingRouter);
 
 // ── 404 Handler ────────────────────────────────────────────────────────────
 app.use((_req, res) => {

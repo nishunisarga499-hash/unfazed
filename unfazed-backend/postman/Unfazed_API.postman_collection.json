@@ -1,13 +1,15 @@
 {
   "info": {
     "name": "Unfazed API",
-    "description": "Postman collection for Unfazed Therapist Platform API (Module 1 - Auth & Therapist Profile)",
-    "_postman_id": "unfazed-api-v1",
+    "description": "Postman collection for Unfazed Therapist Platform API (Module 1 - Auth & Profile, Module 2 - Scheduling & Double Booking Prevention)",
+    "_postman_id": "unfazed-api-v2",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "BASE_URL", "value": "http://localhost:5000", "type": "string" },
-    { "key": "TOKEN", "value": "", "type": "string" }
+    { "key": "TOKEN", "value": "", "type": "string" },
+    { "key": "SLUG", "value": "dr-priya-sharma", "type": "string" },
+    { "key": "SESSION_ID", "value": "", "type": "string" }
   ],
   "item": [
     {
@@ -123,6 +125,116 @@
                 { "key": "limit", "value": "10" }
               ]
             }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scheduling API (Module 2)",
+      "item": [
+        {
+          "name": "GET /api/scheduling/availability (Therapist Hours)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/scheduling/availability"
+          }
+        },
+        {
+          "name": "PUT /api/scheduling/availability (Update Hours & Buffers)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"timezone\": \"Asia/Kolkata\",\n  \"bufferTimeMinutes\": 10,\n  \"cancellationWindowHours\": 24,\n  \"weeklySchedule\": [\n    {\n      \"dayOfWeek\": 1,\n      \"isActive\": true,\n      \"timeRanges\": [\n        { \"start\": \"09:00\", \"end\": \"13:00\" },\n        { \"start\": \"14:30\", \"end\": \"18:00\" }\n      ]\n    },\n    {\n      \"dayOfWeek\": 2,\n      \"isActive\": true,\n      \"timeRanges\": [{ \"start\": \"10:00\", \"end\": \"17:00\" }]\n    },\n    {\n      \"dayOfWeek\": 3,\n      \"isActive\": true,\n      \"timeRanges\": [{ \"start\": \"10:00\", \"end\": \"17:00\" }]\n    },\n    {\n      \"dayOfWeek\": 4,\n      \"isActive\": true,\n      \"timeRanges\": [{ \"start\": \"10:00\", \"end\": \"17:00\" }]\n    },\n    {\n      \"dayOfWeek\": 5,\n      \"isActive\": true,\n      \"timeRanges\": [{ \"start\": \"10:00\", \"end\": \"17:00\" }]\n    },\n    {\n      \"dayOfWeek\": 6,\n      \"isActive\": false,\n      \"timeRanges\": []\n    },\n    {\n      \"dayOfWeek\": 0,\n      \"isActive\": false,\n      \"timeRanges\": []\n    }\n  ]\n}"
+            },
+            "url": "{{BASE_URL}}/api/scheduling/availability"
+          }
+        },
+        {
+          "name": "POST /api/scheduling/blocked-dates (Block Date Range)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"startDate\": \"2026-12-24T00:00:00.000Z\",\n  \"endDate\": \"2026-12-26T23:59:59.000Z\",\n  \"reason\": \"Winter Holiday\",\n  \"isFullDay\": true\n}"
+            },
+            "url": "{{BASE_URL}}/api/scheduling/blocked-dates"
+          }
+        },
+        {
+          "name": "GET /api/scheduling/public/:slug/slots (Client View Slots)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/api/scheduling/public/{{SLUG}}/slots?startDate=2026-12-01&duration=50",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "scheduling", "public", "{{SLUG}}", "slots"],
+              "query": [
+                { "key": "startDate", "value": "2026-12-01" },
+                { "key": "duration", "value": "50" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/scheduling/book (Book Slot - Race Guarded)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"{{SLUG}}\",\n  \"slotStart\": \"2026-12-01T09:00:00.000Z\",\n  \"slotEnd\": \"2026-12-01T09:50:00.000Z\",\n  \"service\": {\n    \"name\": \"Individual Intake & Assessment\",\n    \"duration\": 50,\n    \"price\": 1800\n  },\n  \"clientDetails\": {\n    \"name\": \"Ananya Sen\",\n    \"email\": \"ananya@example.com\",\n    \"phone\": \"9876543210\",\n    \"notes\": \"Looking for support with work-related stress.\"\n  }\n}"
+            },
+            "url": "{{BASE_URL}}/api/scheduling/book"
+          }
+        },
+        {
+          "name": "POST /api/scheduling/waitlist (Join Slot Waitlist)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"{{SLUG}}\",\n  \"slotStart\": \"2026-12-01T09:00:00.000Z\",\n  \"slotEnd\": \"2026-12-01T09:50:00.000Z\",\n  \"clientDetails\": {\n    \"name\": \"Rahul Verma\",\n    \"email\": \"rahul@example.com\",\n    \"phone\": \"9812345678\"\n  }\n}"
+            },
+            "url": "{{BASE_URL}}/api/scheduling/waitlist"
+          }
+        },
+        {
+          "name": "GET /api/scheduling/sessions (Therapist Calendar)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/scheduling/sessions"
+          }
+        },
+        {
+          "name": "PATCH /api/scheduling/sessions/:id/cancel (Cancel & Auto-Offer Waitlist)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Client requested rescheduling due to emergency\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/scheduling/sessions/{{SESSION_ID}}/cancel"
           }
         }
       ]
