@@ -175,8 +175,8 @@ GET http://localhost:5000/api/health
 | Module | Branch | Features | Status |
 |--------|--------|----------|--------|
 | **0 – Setup** | `main` | Repo scaffold, Express server, Vite + React, DB connection, health route | ✅ Done |
-| **1 – Auth & Profile** | `module-1-auth-profile` | Register/Login (JWT), therapist profile, public profile page, role guards | 🔜 Next |
-| **2 – Scheduling** | `module-2-scheduling` | Availability, booking, calendar view, reschedule/cancel | ⬜ |
+| **1 – Auth & Profile** | `module-1-auth-profile` | Register/Login (JWT), therapist profile, public profile page, role guards | ✅ Done |
+| **2 – Scheduling** | `module-2-scheduling` | Availability, booking, calendar view, reschedule/cancel | 🔜 Next |
 | **3 – Client CRM** | `module-3-client-crm` | Client directory, intake forms, session history, search | ⬜ |
 | **4 – Payments** | `module-4-payments` | Razorpay integration, session fees, invoices, refunds | ⬜ |
 | **5 – Clinical Notes** | `module-5-clinical-notes` | TipTap editor, SOAP/DAP templates, secure storage | ⬜ |
