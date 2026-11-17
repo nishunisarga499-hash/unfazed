@@ -1,8 +1,9 @@
 /**
- * auth.js – JWT verification + role-based access control middleware.
- * Usage: router.get('/protected', protect, authorise('therapist'), handler)
+ * auth.js – JWT verification + role-based access control.
+ * Uses real User DB lookup (replaces stub from Module 0).
  */
 const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendError } = require('../utils/apiResponse');
 
@@ -13,7 +14,12 @@ const protect = asyncHandler(async (req, res, next) => {
   }
   const token = header.split(' ')[1];
   const decoded = jwt.verify(token, process.env.JWT_SECRET);
-  req.user = decoded;
+
+  const user = await User.findById(decoded.id);
+  if (!user || !user.isActive) {
+    return sendError(res, { statusCode: 401, message: 'User not found or inactive' });
+  }
+  req.user = { id: user._id.toString(), role: user.role };
   next();
 });
 
