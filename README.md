@@ -201,9 +201,50 @@ Import `unfazed-backend/postman/Unfazed_API.postman_collection.json` into Postma
 
 ---
 
-## 📸 Screenshots
+## 🚀 Deploy Readiness Notes (Module 1 – Early Deployment)
 
-> _Screenshots will be added as each module is completed._
+Module 1 establishes the foundational infrastructure, user accounts, and public marketing links. Deploying Module 1 early allows therapists to claim their personalized URLs (`unfazed.in/dr-sharma`) and start sharing their practice profile while later modules are being developed.
+
+### Backend Deployment (Render / Railway)
+1. **Repository**: Connect GitHub repo `unfazed-therapist-platform`.
+2. **Root Directory**: Set to `unfazed-backend`.
+3. **Build Command**: `npm install`
+4. **Start Command**: `node server.js`
+5. **Environment Variables**:
+   - `NODE_ENV=production`
+   - `PORT=5000` (or leave default on Render/Railway)
+   - `MONGO_URI=<production MongoDB Atlas connection string>`
+   - `JWT_SECRET=<strong 32+ char secret>`
+   - `JWT_EXPIRES_IN=7d`
+   - `CORS_ORIGINS=https://your-frontend-domain.vercel.app`
+   - `FRONTEND_URL=https://your-frontend-domain.vercel.app`
+6. **Health Check Path**: `/api/health`
+
+### Frontend Deployment (Vercel)
+1. **Framework Preset**: Vite
+2. **Root Directory**: `unfazed-frontend`
+3. **Build Command**: `npm run build`
+4. **Output Directory**: `dist`
+5. **Environment Variables**:
+   - `VITE_API_BASE_URL=https://your-backend-api.onrender.com/api`
+   - `VITE_APP_NAME=Unfazed`
+   - `VITE_APP_URL=https://your-frontend-domain.vercel.app`
+6. **Single Page Application (SPA) Routing**: Configure `vercel.json` rewrites so all routes (including `/:slug` and `/dr-:slug`) resolve to `/index.html`:
+   ```json
+   {
+     "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+   }
+   ```
+
+---
+
+## 📸 Screenshots & Demonstration
+
+### Module 1 Completion Test Verification
+- **Therapist Registration**: Instant onboarding with validation, bcrypt password hashing, and auto/custom URL slug assignment.
+- **Therapist Authentication**: Secure JWT token generation with 7-day expiration and automatic localStorage rehydration.
+- **Profile Customization**: Full editing of practice bio, languages, specializations, consultation services (`name`, `duration`, `price`), and real-time slug collision checker.
+- **Public Branded Page**: Accessible without authentication at `/:slug` (and `/dr-:slug`), displaying therapist credentials, services offered, and direct booking call-to-action.
 
 ---
 

@@ -16,6 +16,8 @@ const RegisterPage = () => {
     password: '',
     role: 'therapist',
     phone: '',
+    city: '',
+    slug: '',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -28,7 +30,19 @@ const RegisterPage = () => {
     setError('');
     setLoading(true);
     try {
-      const res = await registerAPI(form);
+      const payload = {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        role: form.role,
+        phone: form.phone.trim(),
+        city: form.city.trim(),
+      };
+      if (form.slug.trim()) {
+        payload.slug = form.slug.trim().toLowerCase();
+      }
+
+      const res = await registerAPI(payload);
       const { user, token } = res.data.data;
       login(user, token);
       navigate('/dashboard');
@@ -50,7 +64,7 @@ const RegisterPage = () => {
         <div className="mb-8 text-center">
           <span className="text-4xl">🧠</span>
           <h1 className="mt-2 text-2xl font-bold text-gray-900">Create your account</h1>
-          <p className="mt-1 text-sm text-gray-500">Start managing your practice with Unfazed</p>
+          <p className="mt-1 text-sm text-gray-500">Start managing your private practice with Unfazed</p>
         </div>
 
         <Alert type="error" message={error} className="mb-4" />
@@ -77,38 +91,65 @@ const RegisterPage = () => {
           </div>
 
           <InputField
-            label="Full Name"
+            label="Full Name *"
             name="name"
             value={form.name}
             onChange={handleChange}
             placeholder="Dr. Priya Sharma"
             required
           />
+
           <InputField
-            label="Email"
+            label="Email Address *"
             type="email"
             name="email"
             value={form.email}
             onChange={handleChange}
-            placeholder="you@example.com"
+            placeholder="priya@example.com"
             required
             autoComplete="email"
           />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <InputField
+              label="Phone (optional)"
+              type="tel"
+              name="phone"
+              value={form.phone}
+              onChange={handleChange}
+              placeholder="9876543210"
+            />
+            <InputField
+              label="City (optional)"
+              name="city"
+              value={form.city}
+              onChange={handleChange}
+              placeholder="Bengaluru"
+            />
+          </div>
+
+          {form.role === 'therapist' && (
+            <div>
+              <InputField
+                label="Custom Practice Link (optional)"
+                name="slug"
+                value={form.slug}
+                onChange={handleChange}
+                placeholder="e.g. dr-priya-sharma (auto-generated if blank)"
+              />
+              <p className="text-xs text-gray-400 mt-1">
+                Your public URL: unfazed.in/{form.slug || 'dr-yourname'}
+              </p>
+            </div>
+          )}
+
           <InputField
-            label="Phone (optional)"
-            type="tel"
-            name="phone"
-            value={form.phone}
-            onChange={handleChange}
-            placeholder="9876543210"
-          />
-          <InputField
-            label="Password"
+            label="Password *"
             type="password"
             name="password"
             value={form.password}
             onChange={handleChange}
-            placeholder="Min 8 chars, 1 uppercase, 1 number"
+            placeholder="Min 8 chars, 1 uppercase & 1 number"
             required
             autoComplete="new-password"
           />
@@ -116,7 +157,7 @@ const RegisterPage = () => {
           <button
             type="submit"
             disabled={loading}
-            className="btn-primary w-full justify-center"
+            className="btn-primary w-full justify-center mt-2 py-2.5 font-medium shadow-md"
           >
             {loading ? (
               <Spinner size="sm" className="border-white border-t-transparent" />

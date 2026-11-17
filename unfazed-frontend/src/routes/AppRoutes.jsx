@@ -18,7 +18,7 @@ const LoadingFallback = () => (
   </div>
 );
 
-// ── Guards ──────────────────────────────────────────────────────────────────
+// ── Route Guards ─────────────────────────────────────────────────────────────
 const ProtectedRoute = () => {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) return <LoadingFallback />;
@@ -39,32 +39,36 @@ const TherapistRoute = () => {
   return <Outlet />;
 };
 
-// ── Route tree ───────────────────────────────────────────────────────────────
+// ── Application Route Tree ───────────────────────────────────────────────────
 const AppRoutes = () => (
   <Suspense fallback={<LoadingFallback />}>
     <Routes>
-      {/* Public Routes */}
+      {/* Public Pages */}
       <Route path="/" element={<HomePage />} />
       <Route path="/therapists" element={<TherapistDirectoryPage />} />
-      <Route path="/dr-:slug" element={<PublicProfilePage />} />
 
-      {/* Guest-only Routes */}
+      {/* Guest-only Auth Pages */}
       <Route element={<GuestRoute />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
       </Route>
 
-      {/* Authenticated Routes (both client and therapist) */}
+      {/* Authenticated Dashboard */}
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<DashboardPage />} />
       </Route>
 
-      {/* Therapist-only Routes */}
+      {/* Therapist Profile Management */}
       <Route element={<TherapistRoute />}>
+        <Route path="/profile" element={<EditProfilePage />} />
         <Route path="/profile/edit" element={<EditProfilePage />} />
       </Route>
 
-      {/* 404 Catch-all */}
+      {/* Branded Public Profile (supports both /dr-:slug and /:slug) */}
+      <Route path="/dr-:slug" element={<PublicProfilePage />} />
+      <Route path="/:slug" element={<PublicProfilePage />} />
+
+      {/* 404 Fallback */}
       <Route
         path="*"
         element={

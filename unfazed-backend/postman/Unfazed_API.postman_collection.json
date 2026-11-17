@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Unfazed API",
-    "description": "Postman collection for the Unfazed Therapist Platform API",
+    "description": "Postman collection for Unfazed Therapist Platform API (Module 1 - Auth & Therapist Profile)",
     "_postman_id": "unfazed-api-v1",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -24,7 +24,7 @@
       ]
     },
     {
-      "name": "Auth (Module 1)",
+      "name": "Auth",
       "item": [
         {
           "name": "POST /api/auth/register (Therapist)",
@@ -33,19 +33,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Dr. Priya Sharma\",\n  \"email\": \"priya.sharma@example.com\",\n  \"password\": \"Test@1234\",\n  \"role\": \"therapist\",\n  \"phone\": \"9876543210\"\n}"
-            },
-            "url": "{{BASE_URL}}/api/auth/register"
-          }
-        },
-        {
-          "name": "POST /api/auth/register (Client)",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Rahul Verma\",\n  \"email\": \"rahul.verma@example.com\",\n  \"password\": \"Test@1234\",\n  \"role\": \"client\",\n  \"phone\": \"9876543211\"\n}"
+              "raw": "{\n  \"name\": \"Dr. Priya Sharma\",\n  \"email\": \"priya.sharma@example.com\",\n  \"password\": \"Password@123\",\n  \"role\": \"therapist\",\n  \"phone\": \"9876543210\",\n  \"city\": \"Mumbai\",\n  \"slug\": \"dr-priya-sharma\"\n}"
             },
             "url": "{{BASE_URL}}/api/auth/register"
           }
@@ -57,7 +45,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"priya.sharma@example.com\",\n  \"password\": \"Test@1234\"\n}"
+              "raw": "{\n  \"email\": \"priya.sharma@example.com\",\n  \"password\": \"Password@123\"\n}"
             },
             "url": "{{BASE_URL}}/api/auth/login"
           }
@@ -71,96 +59,70 @@
             ],
             "url": "{{BASE_URL}}/api/auth/me"
           }
-        },
-        {
-          "name": "PATCH /api/auth/change-password",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"Test@1234\",\n  \"newPassword\": \"NewSecret@2026\"\n}"
-            },
-            "url": "{{BASE_URL}}/api/auth/change-password"
-          }
         }
       ]
     },
     {
-      "name": "Therapist Profile (Module 1)",
+      "name": "Therapists API",
       "item": [
         {
-          "name": "GET /api/therapist/profile (My Profile)",
+          "name": "GET /api/therapists/me (My Profile)",
           "request": {
             "method": "GET",
             "header": [
               { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
             ],
-            "url": "{{BASE_URL}}/api/therapist/profile"
+            "url": "{{BASE_URL}}/api/therapists/me"
           }
         },
         {
-          "name": "PATCH /api/therapist/profile",
+          "name": "PUT /api/therapists/me (Update Profile & Services)",
           "request": {
-            "method": "PATCH",
+            "method": "PUT",
             "header": [
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"bio\": \"Licensed Clinical Psychologist with 8+ years helping individuals overcome anxiety and life transitions.\",\n  \"specialisations\": [\"Anxiety\", \"Depression\", \"Trauma\"],\n  \"qualifications\": [\"M.Phil Clinical Psychology (NIMHANS)\", \"RCI Licensed\"],\n  \"languages\": [\"English\", \"Hindi\"],\n  \"yearsOfExperience\": 8,\n  \"sessionFee\": 1500,\n  \"sessionDurationMins\": 50,\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"isAcceptingClients\": true,\n  \"offersOnlineSession\": true,\n  \"offersInPersonSession\": false\n}"
+              "raw": "{\n  \"name\": \"Dr. Priya Sharma, Ph.D.\",\n  \"bio\": \"Licensed Clinical Psychologist with 8+ years helping individuals overcome anxiety, depression, and workplace burnout.\",\n  \"specialization\": [\"Anxiety Disorders\", \"Depression\", \"Trauma & PTSD\"],\n  \"languages\": [\"English\", \"Hindi\", \"Marathi\"],\n  \"city\": \"Mumbai\",\n  \"slug\": \"dr-priya-sharma\",\n  \"services\": [\n    {\n      \"name\": \"Individual Intake & Assessment\",\n      \"description\": \"50-minute clinical intake and goal-setting consultation.\",\n      \"duration\": 50,\n      \"price\": 1800\n    },\n    {\n      \"name\": \"Cognitive Behavioral Therapy Session\",\n      \"description\": \"Standard 50-minute follow-up session.\",\n      \"duration\": 50,\n      \"price\": 1500\n    }\n  ]\n}"
             },
-            "url": "{{BASE_URL}}/api/therapist/profile"
+            "url": "{{BASE_URL}}/api/therapists/me"
           }
         },
         {
-          "name": "PATCH /api/therapist/user",
+          "name": "GET /api/therapists/check-slug/:slug",
           "request": {
-            "method": "PATCH",
+            "method": "GET",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
               { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Dr. Priya Sharma, Ph.D.\",\n  \"phone\": \"9876543210\"\n}"
-            },
-            "url": "{{BASE_URL}}/api/therapist/user"
+            "url": "{{BASE_URL}}/api/therapists/check-slug/dr-priya-sharma"
           }
-        }
-      ]
-    },
-    {
-      "name": "Public Directory & Profiles (Module 1)",
-      "item": [
+        },
         {
-          "name": "GET /api/public/therapists",
+          "name": "GET /api/therapists/public/:slug",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/therapists/public/dr-priya-sharma"
+          }
+        },
+        {
+          "name": "GET /api/therapists/public (Directory)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{BASE_URL}}/api/public/therapists?city=Bengaluru&page=1&limit=10",
+              "raw": "{{BASE_URL}}/api/therapists/public?city=Mumbai&page=1&limit=10",
               "host": ["{{BASE_URL}}"],
-              "path": ["api", "public", "therapists"],
+              "path": ["api", "therapists", "public"],
               "query": [
-                { "key": "city", "value": "Bengaluru" },
-                { "key": "specialisation", "value": "Anxiety" },
+                { "key": "city", "value": "Mumbai" },
                 { "key": "page", "value": "1" },
                 { "key": "limit", "value": "10" }
               ]
             }
-          }
-        },
-        {
-          "name": "GET /api/public/therapist/:slug",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{BASE_URL}}/api/public/therapist/dr-priya-sharma"
           }
         }
       ]

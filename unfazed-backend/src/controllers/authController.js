@@ -1,30 +1,67 @@
-/**
- * authController.js – Handles user registration, login, and /me.
- * All handlers wrapped with asyncHandler; errors forwarded to errorHandler.
- */
+const Therapist = require('../models/Therapist');
 const User = require('../models/User');
-const TherapistProfile = require('../models/TherapistProfile');
 const generateToken = require('../utils/generateToken');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
-const { slugify, uniqueSlug } = require('../utils/slugify');
+const { slugify, isValidSlug, generateUniqueSlug } = require('../utils/slugify');
 
-// ── POST /api/auth/register ────────────────────────────────────────────────
+/**
+ * POST /api/auth/register
+ * Registers a new therapist (or client) and issues a JWT token.
+ */
 const register = asyncHandler(async (req, res) => {
-  const { name, email, password, role, phone } = req.body;
+  const { name, email, password, role = 'therapist', phone, city, slug: customSlug } = req.body;
 
-  const existing = await User.findOne({ email });
-  if (existing) {
-    return sendError(res, { statusCode: 409, message: 'Email already registered' });
+  // Check if email already registered across Therapist or User
+  const [existingTherapist, existingUser] = await Promise.all([
+    Therapist.findOne({ email }),
+    User.findOne({ email }),
+  ]);
+
+  if (existingTherapist || existingUser) {
+    return sendError(res, { statusCode: 409, message: 'Email is already registered' });
   }
 
-  const user = await User.create({ name, email, password, role, phone });
+  let user;
 
-  // Create therapist profile automatically on register
   if (role === 'therapist') {
-    const base = slugify(name);
-    const slug = await uniqueSlug(base, TherapistProfile);
-    await TherapistProfile.create({ user: user._id, slug });
+    // Generate or validate slug
+    let finalSlug;
+    if (customSlug) {
+      const sanitized = slugify(customSlug);
+      if (!isValidSlug(sanitized)) {
+        return sendError(res, {
+          statusCode: 422,
+          message: 'Custom slug is invalid. Must be 3-50 lowercase alphanumeric characters and hyphens.',
+        });
+      }
+      const slugTaken = await Therapist.findOne({ slug: sanitized });
+      if (slugTaken) {
+        return sendError(res, { statusCode: 409, message: 'This personalized URL slug is already taken' });
+      }
+      finalSlug = sanitized;
+    } else {
+      finalSlug = await generateUniqueSlug(name, Therapist);
+    }
+
+    user = await Therapist.create({
+      name,
+      email,
+      password,
+      role: 'therapist',
+      slug: finalSlug,
+      phone: phone || '',
+      city: city || '',
+    });
+  } else {
+    // Client registration
+    user = await User.create({
+      name,
+      email,
+      password,
+      role: 'client',
+      phone: phone || '',
+    });
   }
 
   const token = generateToken({ id: user._id, role: user.role });
@@ -32,21 +69,39 @@ const register = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     statusCode: 201,
     message: 'Registration successful',
-    data: { user, token },
+    data: {
+      user,
+      token,
+    },
   });
 });
 
-// ── POST /api/auth/login ───────────────────────────────────────────────────
+/**
+ * POST /api/auth/login
+ * Authenticates user credentials and returns a JWT token.
+ */
 const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
-  const user = await User.findOne({ email }).select('+password');
+  if (!email || !password) {
+    return sendError(res, { statusCode: 400, message: 'Please provide both email and password' });
+  }
+
+  // Check Therapist collection first, then User collection
+  let user = await Therapist.findOne({ email }).select('+password');
+  if (!user) {
+    user = await User.findOne({ email }).select('+password');
+  }
+
   if (!user || !(await user.comparePassword(password))) {
     return sendError(res, { statusCode: 401, message: 'Invalid email or password' });
   }
 
   if (!user.isActive) {
-    return sendError(res, { statusCode: 403, message: 'Account deactivated. Contact support.' });
+    return sendError(res, {
+      statusCode: 403,
+      message: 'Your account has been deactivated. Please contact support.',
+    });
   }
 
   user.lastLogin = new Date();
@@ -56,30 +111,28 @@ const login = asyncHandler(async (req, res) => {
 
   return sendSuccess(res, {
     message: 'Login successful',
-    data: { user, token },
+    data: {
+      user,
+      token,
+    },
   });
 });
 
-// ── GET /api/auth/me ───────────────────────────────────────────────────────
+/**
+ * GET /api/auth/me
+ * Returns current authenticated user profile.
+ */
 const getMe = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user.id);
-  if (!user) return sendError(res, { statusCode: 404, message: 'User not found' });
-  return sendSuccess(res, { message: 'User fetched', data: { user } });
+  return sendSuccess(res, {
+    message: 'User profile fetched successfully',
+    data: {
+      user: req.user,
+    },
+  });
 });
 
-// ── PATCH /api/auth/change-password ───────────────────────────────────────
-const changePassword = asyncHandler(async (req, res) => {
-  const { currentPassword, newPassword } = req.body;
-  const user = await User.findById(req.user.id).select('+password');
-  if (!user) return sendError(res, { statusCode: 404, message: 'User not found' });
-
-  const isMatch = await user.comparePassword(currentPassword);
-  if (!isMatch) return sendError(res, { statusCode: 401, message: 'Current password is incorrect' });
-
-  user.password = newPassword;
-  await user.save();
-
-  return sendSuccess(res, { message: 'Password changed successfully' });
-});
-
-module.exports = { register, login, getMe, changePassword };
+module.exports = {
+  register,
+  login,
+  getMe,
+};

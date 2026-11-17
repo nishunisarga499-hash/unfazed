@@ -1,108 +1,225 @@
-/**
- * therapistController.js – Therapist profile CRUD + public profile by slug.
- */
-const TherapistProfile = require('../models/TherapistProfile');
-const User = require('../models/User');
+const Therapist = require('../models/Therapist');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
-const { slugify, uniqueSlug } = require('../utils/slugify');
+const { slugify, isValidSlug } = require('../utils/slugify');
 
-// ── GET /api/therapist/profile  (private – own profile) ───────────────────
+/**
+ * GET /api/therapists/me
+ * Retrieves the full profile of the authenticated therapist.
+ */
 const getMyProfile = asyncHandler(async (req, res) => {
-  const profile = await TherapistProfile.findOne({ user: req.user.id }).populate(
-    'user',
-    'name email phone avatar'
-  );
-  if (!profile) return sendError(res, { statusCode: 404, message: 'Therapist profile not found' });
-  return sendSuccess(res, { message: 'Profile fetched', data: { profile } });
+  const therapist = await Therapist.findById(req.user._id);
+  if (!therapist) {
+    return sendError(res, { statusCode: 404, message: 'Therapist profile not found' });
+  }
+
+  return sendSuccess(res, {
+    message: 'Therapist profile retrieved',
+    data: {
+      therapist,
+    },
+  });
 });
 
-// ── PATCH /api/therapist/profile  (private – own profile) ─────────────────
+/**
+ * PUT /api/therapists/me
+ * Updates the authenticated therapist's profile, services, and URL slug.
+ */
 const updateMyProfile = asyncHandler(async (req, res) => {
-  const allowedFields = [
-    'bio', 'specialisations', 'qualifications', 'yearsOfExperience',
-    'languages', 'approachesUsed', 'licenseNumber', 'sessionFee',
-    'sessionDurationMins', 'timezone', 'isAcceptingClients', 'profilePicture',
-    'bannerImage', 'websiteUrl', 'socialLinks', 'city', 'state',
-    'offersOnlineSession', 'offersInPersonSession',
-  ];
+  const therapist = await Therapist.findById(req.user._id);
+  if (!therapist) {
+    return sendError(res, { statusCode: 404, message: 'Therapist profile not found' });
+  }
 
-  const updates = {};
-  allowedFields.forEach((f) => {
-    if (req.body[f] !== undefined) updates[f] = req.body[f];
-  });
+  const {
+    name,
+    bio,
+    specialization,
+    languages,
+    services,
+    profilePhoto,
+    phone,
+    city,
+    slug: newSlug,
+  } = req.body;
 
-  // Handle slug update
-  if (req.body.slug) {
-    const newSlug = slugify(req.body.slug);
-    const taken = await TherapistProfile.findOne({
-      slug: newSlug,
-      user: { $ne: req.user.id },
+  // Handle slug change with validation and uniqueness check
+  if (newSlug && newSlug !== therapist.slug) {
+    const formattedSlug = slugify(newSlug);
+    if (!isValidSlug(formattedSlug)) {
+      return sendError(res, {
+        statusCode: 422,
+        message: 'Invalid slug. Must be 3-50 lowercase alphanumeric characters and hyphens.',
+      });
+    }
+
+    const slugExists = await Therapist.findOne({
+      slug: formattedSlug,
+      _id: { $ne: therapist._id },
     });
-    if (taken) return sendError(res, { statusCode: 409, message: 'That slug is already taken' });
-    updates.slug = newSlug;
+
+    if (slugExists) {
+      return sendError(res, {
+        statusCode: 409,
+        message: 'This personalized URL slug is already in use by another therapist.',
+      });
+    }
+
+    therapist.slug = formattedSlug;
   }
 
-  const profile = await TherapistProfile.findOneAndUpdate(
-    { user: req.user.id },
-    { $set: updates },
-    { new: true, runValidators: true }
-  ).populate('user', 'name email phone avatar');
+  if (name !== undefined) therapist.name = name;
+  if (bio !== undefined) therapist.bio = bio;
+  if (specialization !== undefined) {
+    therapist.specialization = Array.isArray(specialization)
+      ? specialization
+      : specialization.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  if (languages !== undefined) {
+    therapist.languages = Array.isArray(languages)
+      ? languages
+      : languages.split(',').map((l) => l.trim()).filter(Boolean);
+  }
+  if (profilePhoto !== undefined) therapist.profilePhoto = profilePhoto;
+  if (phone !== undefined) therapist.phone = phone;
+  if (city !== undefined) therapist.city = city;
 
-  if (!profile) return sendError(res, { statusCode: 404, message: 'Profile not found' });
-  return sendSuccess(res, { message: 'Profile updated', data: { profile } });
-});
+  // Validate and update services
+  if (services !== undefined) {
+    if (!Array.isArray(services)) {
+      return sendError(res, { statusCode: 422, message: 'Services must be an array' });
+    }
+    for (const s of services) {
+      if (!s.name || s.name.trim() === '') {
+        return sendError(res, { statusCode: 422, message: 'Each service must have a name' });
+      }
+      if (s.price === undefined || Number(s.price) < 0) {
+        return sendError(res, { statusCode: 422, message: 'Service price must be a non-negative number' });
+      }
+      if (!s.duration || Number(s.duration) < 5) {
+        return sendError(res, { statusCode: 422, message: 'Service duration must be at least 5 minutes' });
+      }
+    }
+    therapist.services = services;
+  }
 
-// ── PATCH /api/therapist/user  (private – update User base fields) ─────────
-const updateUserInfo = asyncHandler(async (req, res) => {
-  const allowed = ['name', 'phone', 'avatar'];
-  const updates = {};
-  allowed.forEach((f) => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
+  await therapist.save();
 
-  const user = await User.findByIdAndUpdate(req.user.id, { $set: updates }, {
-    new: true,
-    runValidators: true,
+  return sendSuccess(res, {
+    message: 'Profile updated successfully',
+    data: {
+      therapist,
+    },
   });
-  return sendSuccess(res, { message: 'User info updated', data: { user } });
 });
 
-// ── GET /api/public/therapist/:slug  (public) ─────────────────────────────
+/**
+ * GET /api/therapists/public/:slug
+ * Publicly accessible endpoint returning a therapist's public-facing profile.
+ */
 const getPublicProfile = asyncHandler(async (req, res) => {
-  const profile = await TherapistProfile.findOne({ slug: req.params.slug }).populate(
-    'user',
-    'name avatar'
+  const { slug } = req.params;
+  const formattedSlug = slugify(slug);
+
+  const therapist = await Therapist.findOne({ slug: formattedSlug, isActive: true }).select(
+    'name slug bio specialization languages services profilePhoto city subscriptionTier createdAt'
   );
-  if (!profile) return sendError(res, { statusCode: 404, message: 'Therapist not found' });
-  if (!profile.isAcceptingClients) {
-    return sendError(res, { statusCode: 403, message: 'This therapist is not accepting new clients' });
+
+  if (!therapist) {
+    return sendError(res, {
+      statusCode: 404,
+      message: `Therapist profile '${slug}' was not found`,
+    });
   }
-  return sendSuccess(res, { message: 'Public profile fetched', data: { profile } });
+
+  return sendSuccess(res, {
+    message: 'Public profile fetched successfully',
+    data: {
+      therapist,
+    },
+  });
 });
 
-// ── GET /api/public/therapists  (public – paginated directory) ────────────
-const listTherapists = asyncHandler(async (req, res) => {
-  const page  = Math.max(1, parseInt(req.query.page)  || 1);
+/**
+ * GET /api/therapists/check-slug/:slug
+ * Checks if a proposed slug is valid and currently available.
+ */
+const checkSlugAvailability = asyncHandler(async (req, res) => {
+  const { slug } = req.params;
+  const candidate = slugify(slug);
+
+  if (!isValidSlug(candidate)) {
+    return sendSuccess(res, {
+      message: 'Invalid slug format',
+      data: {
+        available: false,
+        slug: candidate,
+        reason: 'Must be 3-50 lowercase alphanumeric characters and hyphens',
+      },
+    });
+  }
+
+  const query = { slug: candidate };
+  // If request has authenticated user, exclude self
+  if (req.user && req.user._id) {
+    query._id = { $ne: req.user._id };
+  }
+
+  const existing = await Therapist.findOne(query);
+
+  return sendSuccess(res, {
+    message: existing ? 'Slug is unavailable' : 'Slug is available',
+    data: {
+      available: !existing,
+      slug: candidate,
+    },
+  });
+});
+
+/**
+ * GET /api/therapists/public
+ * Public directory listing of verified therapists.
+ */
+const listPublicTherapists = asyncHandler(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page) || 1);
   const limit = Math.min(50, parseInt(req.query.limit) || 12);
-  const skip  = (page - 1) * limit;
+  const skip = (page - 1) * limit;
 
-  const filter = { isAcceptingClients: true };
-  if (req.query.city)           filter.city = new RegExp(req.query.city, 'i');
-  if (req.query.specialisation) filter.specialisations = new RegExp(req.query.specialisation, 'i');
+  const filter = { isActive: true };
+  if (req.query.city) {
+    filter.city = new RegExp(req.query.city, 'i');
+  }
+  if (req.query.specialization) {
+    filter.specialization = new RegExp(req.query.specialization, 'i');
+  }
 
-  const [profiles, total] = await Promise.all([
-    TherapistProfile.find(filter)
-      .populate('user', 'name avatar')
+  const [therapists, total] = await Promise.all([
+    Therapist.find(filter)
+      .select('name slug bio specialization languages services profilePhoto city')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit),
-    TherapistProfile.countDocuments(filter),
+    Therapist.countDocuments(filter),
   ]);
 
   return sendSuccess(res, {
-    message: 'Therapists fetched',
-    data: { profiles },
-    meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    message: 'Therapists directory fetched',
+    data: {
+      therapists,
+    },
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
   });
 });
 
-module.exports = { getMyProfile, updateMyProfile, updateUserInfo, getPublicProfile, listTherapists };
+module.exports = {
+  getMyProfile,
+  updateMyProfile,
+  getPublicProfile,
+  checkSlugAvailability,
+  listPublicTherapists,
+};

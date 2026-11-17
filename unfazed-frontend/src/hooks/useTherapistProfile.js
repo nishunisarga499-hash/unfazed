@@ -1,29 +1,35 @@
-/**
- * useTherapistProfile – fetches and caches the logged-in therapist's own profile.
- */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getMyProfileAPI } from '../api/therapist';
 
 const useTherapistProfile = () => {
-  const [profile, setProfile] = useState(null);
+  const [therapist, setTherapist] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError]     = useState(null);
+  const [error, setError] = useState(null);
 
-  const fetchProfile = async () => {
+  const fetchProfile = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
       const res = await getMyProfileAPI();
-      setProfile(res.data.data.profile);
+      setTherapist(res.data.data.therapist);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load profile');
+      setError(err.response?.data?.message || 'Failed to load therapist profile');
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    fetchProfile();
+  }, [fetchProfile]);
+
+  return {
+    therapist,
+    setTherapist,
+    loading,
+    error,
+    refetch: fetchProfile,
   };
-
-  useEffect(() => { fetchProfile(); }, []);
-
-  return { profile, loading, error, refetch: fetchProfile };
 };
 
 export default useTherapistProfile;

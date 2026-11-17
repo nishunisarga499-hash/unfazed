@@ -1,5 +1,6 @@
 /**
- * app.js – Express application factory (updated: Module 1 routes mounted).
+ * app.js – Express application factory.
+ * Registers global middleware and API routes for Unfazed platform.
  */
 const express = require('express');
 const cors = require('cors');
@@ -8,8 +9,7 @@ const morgan = require('morgan');
 const errorHandler = require('./middleware/errorHandler');
 const healthRouter = require('./routes/health');
 const authRouter = require('./routes/auth');
-const therapistRouter = require('./routes/therapist');
-const publicRouter = require('./routes/public');
+const therapistsRouter = require('./routes/therapists');
 
 const app = express();
 
@@ -30,17 +30,19 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// ── Routes ─────────────────────────────────────────────────────────────────
-app.use('/api/health',    healthRouter);
-app.use('/api/auth',      authRouter);
-app.use('/api/therapist', therapistRouter);
-app.use('/api/public',    publicRouter);
-// future: app.use('/api/appointments', ...); etc.
+// ── API Routes ─────────────────────────────────────────────────────────────
+app.use('/api/health', healthRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/therapists', therapistsRouter);
+// Aliases for backwards compatibility with earlier setup
+app.use('/api/therapist', therapistsRouter);
 
+// ── 404 Handler ────────────────────────────────────────────────────────────
 app.use((_req, res) => {
   res.status(404).json({ success: false, message: 'Route not found' });
 });
 
+// ── Centralised Error Handler (must be last) ───────────────────────────────
 app.use(errorHandler);
 
 module.exports = app;
