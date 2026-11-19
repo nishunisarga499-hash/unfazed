@@ -176,12 +176,41 @@ GET http://localhost:5000/api/health
 |--------|--------|----------|--------|
 | **0 – Setup** | `main` | Repo scaffold, Express server, Vite + React, DB connection, health route | ✅ Done |
 | **1 – Auth & Profile** | `module-1-auth-profile` | Register/Login (JWT), therapist profile, public profile page, role guards | ✅ Done |
-| **2 – Scheduling** | `module-2-scheduling` | Availability, booking, calendar view, reschedule/cancel | 🔜 Next |
-| **3 – Client CRM** | `module-3-client-crm` | Client directory, intake forms, session history, search | ⬜ |
+| **2 – Scheduling** | `module-2-scheduling` | Availability settings, slot generator, double-booking & race condition guard, React Big Calendar, waitlist auto-offer | ✅ Done |
+| **3 – Client CRM** | `module-3-client-crm` | Client directory, intake forms, session history, search | 🔜 Next |
 | **4 – Payments** | `module-4-payments` | Razorpay integration, session fees, invoices, refunds | ⬜ |
 | **5 – Clinical Notes** | `module-5-clinical-notes` | TipTap editor, SOAP/DAP templates, secure storage | ⬜ |
 | **6 – Communication** | `module-6-communication` | Real-time chat (Socket.io), file sharing, notifications | ⬜ |
 | **7 – Analytics** | `module-7-subscriptions-analytics` | Subscription plans, revenue charts (Recharts), export | ⬜ |
+
+### 🗓️ Module 2 Architecture: Scheduling & Double-Booking Prevention
+
+1. **Availability Engine (`slotService.js`)**:
+   - Timezone-aware slot generation (default `Asia/Kolkata` / IST).
+   - Day-wise schedules with multiple active time windows (e.g. 09:00–13:00 and 14:30–18:00).
+   - Buffer times between sessions (0, 10, 15, 30 mins) and cancellation cut-off windows.
+   - Dynamic session durations supported: 30, 45, 60, and 90 minutes.
+   - Blocked date and vacation interval exclusions.
+
+2. **Guaranteed Double-Booking & Race Condition Prevention**:
+   - **Database Index Constraint**: Partial unique compound index `{ therapist: 1, slotStart: 1 }` where `status != 'cancelled'`, physically preventing duplicate simultaneous inserts at the storage layer.
+   - **Interval Overlap Query**: Atomic query checking `slotStart < requestedEnd && slotEnd > requestedStart` to prevent non-identical duration overlaps.
+   - **Concurrency Handling**: If two requests arrive at the exact same millisecond, MongoDB's unique index raises `E11000` duplicate key exception. The backend catches this cleanly and returns HTTP `409 Conflict` (`"Slot has already been booked. Double booking prevented."`).
+   - **Verified with Automated Tests**: Concurrent test `Promise.all([book(A), book(B)])` verifies exactly one receives 201 and one receives 409.
+
+3. **Smart Waitlist & Auto-Recovery**:
+   - Clients can join a waitlist for booked slots.
+   - When a session is cancelled, the backend automatically transitions the next waitlisted client to `offered` status with an offer expiration window.
+
+4. **Therapist Calendar (`CalendarPage.jsx`)**:
+   - Visual schedule management using `react-big-calendar`.
+   - Status color-coding (`confirmed`, `completed`, `cancelled`, `no-show`).
+   - Modal with client details, attendance marking, rescheduling, and cancellation.
+
+5. **Client Public Booking Flow (`PublicProfilePage.jsx` & `BookingConfirmationPage.jsx`)**:
+   - Interactive date selector, service picker, and live slot chips.
+   - Guest booking modal with instant confirmation.
+   - One-click `.ics` calendar invite download and cancel link.
 
 ---
 

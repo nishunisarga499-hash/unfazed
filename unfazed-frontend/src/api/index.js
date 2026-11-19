@@ -1,3 +1,4 @@
 export { default as axiosInstance } from './axiosInstance';
-export * as authAPI      from './auth';
+export * as authAPI from './auth';
 export * as therapistAPI from './therapist';
+export * as schedulingAPI from './scheduling';
