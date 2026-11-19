@@ -1,15 +1,17 @@
 {
   "info": {
     "name": "Unfazed API",
-    "description": "Postman collection for Unfazed Therapist Platform API (Module 1 - Auth & Profile, Module 2 - Scheduling & Double Booking Prevention)",
-    "_postman_id": "unfazed-api-v2",
+    "description": "Postman collection for Unfazed Therapist Platform API (Module 1 - Auth & Profile, Module 2 - Scheduling, Module 3 - Client CRM & Intake)",
+    "_postman_id": "unfazed-api-v3",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "BASE_URL", "value": "http://localhost:5000", "type": "string" },
     { "key": "TOKEN", "value": "", "type": "string" },
     { "key": "SLUG", "value": "dr-priya-sharma", "type": "string" },
-    { "key": "SESSION_ID", "value": "", "type": "string" }
+    { "key": "SESSION_ID", "value": "", "type": "string" },
+    { "key": "CLIENT_ID", "value": "", "type": "string" },
+    { "key": "INTAKE_TOKEN", "value": "", "type": "string" }
   ],
   "item": [
     {
@@ -235,6 +237,97 @@
               "raw": "{\n  \"reason\": \"Client requested rescheduling due to emergency\"\n}"
             },
             "url": "{{BASE_URL}}/api/scheduling/sessions/{{SESSION_ID}}/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clients CRM (Module 3)",
+      "item": [
+        {
+          "name": "GET /api/clients (List, Search & Filter Clients)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/clients?search=Ananya&status=active&intakeStatus=all&page=1&limit=10",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "clients"],
+              "query": [
+                { "key": "search", "value": "Ananya" },
+                { "key": "status", "value": "active" },
+                { "key": "intakeStatus", "value": "all" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/clients/:id (Client Profile & History)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/clients/{{CLIENT_ID}}"
+          }
+        },
+        {
+          "name": "PUT /api/clients/:id (Update Details & Notes)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Client shows significant progress on grounding and CBT mindfulness techniques.\",\n  \"status\": \"active\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/clients/{{CLIENT_ID}}"
+          }
+        },
+        {
+          "name": "PATCH /api/clients/:id/archive (Archive Client)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/clients/{{CLIENT_ID}}/archive"
+          }
+        },
+        {
+          "name": "POST /api/clients/:id/resend-intake (Generate Fresh Intake Link)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/clients/{{CLIENT_ID}}/resend-intake"
+          }
+        },
+        {
+          "name": "GET /api/clients/intake/:token (Client Load Intake Metadata)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/clients/intake/{{INTAKE_TOKEN}}"
+          }
+        },
+        {
+          "name": "POST /api/clients/intake/:token (Client Submit Intake & Consent)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"intakeForm\": {\n    \"personal\": {\n      \"dob\": \"1995-05-15\",\n      \"gender\": \"female\",\n      \"pronouns\": \"she/her\",\n      \"occupation\": \"Software Engineer\",\n      \"city\": \"Mumbai\",\n      \"state\": \"Maharashtra\",\n      \"relationshipStatus\": \"single\"\n    },\n    \"emergencyContact\": {\n      \"name\": \"Sunita Sen\",\n      \"relation\": \"Mother\",\n      \"phone\": \"9876543219\"\n    },\n    \"presentingConcerns\": {\n      \"primaryReasons\": [\"Anxiety & Worry\", \"Workplace Stress & Burnout\"],\n      \"description\": \"Experiencing frequent panic symptoms and insomnia related to work deliverables.\",\n      \"goals\": \"Improve emotional regulation and build healthy boundaries.\",\n      \"severity\": \"moderate\"\n    },\n    \"medicalHistory\": {\n      \"currentMedications\": \"None\",\n      \"medicalConditions\": \"None\",\n      \"previousTherapy\": false\n    },\n    \"preferences\": {\n      \"preferredFormat\": \"video\",\n      \"preferredLanguage\": \"English\"\n    }\n  },\n  \"consentAccepted\": true\n}"
+            },
+            "url": "{{BASE_URL}}/api/clients/intake/{{INTAKE_TOKEN}}"
           }
         }
       ]

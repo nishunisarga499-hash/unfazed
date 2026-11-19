@@ -177,8 +177,8 @@ GET http://localhost:5000/api/health
 | **0 – Setup** | `main` | Repo scaffold, Express server, Vite + React, DB connection, health route | ✅ Done |
 | **1 – Auth & Profile** | `module-1-auth-profile` | Register/Login (JWT), therapist profile, public profile page, role guards | ✅ Done |
 | **2 – Scheduling** | `module-2-scheduling` | Availability settings, slot generator, double-booking & race condition guard, React Big Calendar, waitlist auto-offer | ✅ Done |
-| **3 – Client CRM** | `module-3-client-crm` | Client directory, intake forms, session history, search | 🔜 Next |
-| **4 – Payments** | `module-4-payments` | Razorpay integration, session fees, invoices, refunds | ⬜ |
+| **3 – Client CRM** | `module-3-client-crm` | Client directory, intake forms, digital consent audit, pre-session gating, session history | ✅ Done |
+| **4 – Payments** | `module-4-payments` | Razorpay integration, session fees, invoices, refunds | 🔜 Next |
 | **5 – Clinical Notes** | `module-5-clinical-notes` | TipTap editor, SOAP/DAP templates, secure storage | ⬜ |
 | **6 – Communication** | `module-6-communication` | Real-time chat (Socket.io), file sharing, notifications | ⬜ |
 | **7 – Analytics** | `module-7-subscriptions-analytics` | Subscription plans, revenue charts (Recharts), export | ⬜ |
@@ -211,6 +211,38 @@ GET http://localhost:5000/api/health
    - Interactive date selector, service picker, and live slot chips.
    - Guest booking modal with instant confirmation.
    - One-click `.ics` calendar invite download and cancel link.
+
+### 👥 Module 3 Architecture: Client CRM, Clinical Intake & Digital Consent
+
+1. **Multi-Tenant Client Isolation (`Client.js`)**:
+   - Strict tenant scoping: every query is scoped to `{ therapist: req.user._id }`.
+   - Therapist A can never query, view, modify, or archive clients belonging to Therapist B.
+   - Unique compound index `{ therapist: 1, email: 1 }` enables independent client relationships across different therapists without collision.
+
+2. **Automated Client Matching & Linkage**:
+   - When a client books via the public link (Module 2), the system automatically matches or creates a `Client` record under that therapist.
+   - Links session history directly to the client's clinical profile.
+
+3. **Pre-Session Intake & Consent Gating**:
+   - Confirmed sessions for new clients are flagged with `isGated: true` and `intakeCompleted: false` until the client finishes intake.
+   - Clients receive a secure tokenized intake URL (`/intake/:token`) upon booking.
+   - When submitted, the backend un-gates all confirmed sessions (`isGated: false`, `intakeCompleted: true`).
+
+4. **Digital Informed Consent & Legal Audit Trail**:
+   - Version-tracked informed consent agreement (`v1.0`) compliant with the Mental Healthcare Act, 2017.
+   - Submissions record an immutable legal audit log: exact timestamp, client IP address, and browser User-Agent string.
+
+5. **Comprehensive Intake Data Collection (React Hook Form)**:
+   - Personal details (DOB, pronouns, occupation, relationship status, location).
+   - Mandatory emergency contact (name, relation, phone) for telehealth clinical safety.
+   - Presenting concerns checklist, severity rating, and therapy goals.
+   - Medical and psychiatric background (current medications, chronic conditions, past therapy).
+   - Session format and language preferences.
+
+6. **Therapist CRM Workspace (`ClientsPage.jsx` & `ClientDetailPage.jsx`)**:
+   - Fast search by client name, email, or phone.
+   - Multi-parameter filtering by status (`active`, `inactive`, `archived`) and intake completion.
+   - Tabbed client profile: Clinical Intake, Consent Audit Trail, Module 2 Session History, Private Notes Editor, and Payment Gateway placeholder.
 
 ---
 

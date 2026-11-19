@@ -100,6 +100,16 @@ const BookingConfirmationPage = () => {
   const service = session.service || {};
   const client = session.clientDetails || {};
 
+  const clientData = location.state?.client;
+  const isIntakePending =
+    session.isGated ||
+    !session.intakeCompleted ||
+    clientData?.intakeStatus === 'pending';
+
+  const intakeToken =
+    clientData?.intakeToken || session.clientRecord?.intakeToken;
+  const intakeUrl = intakeToken ? `/intake/${intakeToken}` : null;
+
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <Navbar />
@@ -125,6 +135,41 @@ const BookingConfirmationPage = () => {
               A confirmation has been recorded for <strong className="text-gray-800">{client.email}</strong>.
             </p>
           </div>
+
+          {/* Mandatory Clinical Intake & Informed Consent Gate Card */}
+          {!cancelled && isIntakePending && (
+            <div className="card border-2 border-amber-300 bg-amber-50/70 text-left p-5 shadow-xs">
+              <div className="flex items-start gap-3">
+                <span className="text-2xl mt-0.5">⚠️</span>
+                <div className="flex-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full inline-block mb-1 border border-amber-200">
+                    Action Required Before First Session
+                  </span>
+                  <h3 className="text-base font-bold text-gray-900">
+                    Complete Your Clinical Intake & Informed Consent
+                  </h3>
+                  <p className="text-xs text-gray-600 mt-1 leading-relaxed">
+                    Under practice guidelines, new clients must provide emergency contacts, presenting concerns, and sign the digital informed consent agreement before their session.
+                  </p>
+
+                  {intakeUrl ? (
+                    <div className="mt-3.5">
+                      <Link
+                        to={intakeUrl}
+                        className="btn-primary text-xs py-2 px-4 shadow-sm inline-flex items-center gap-1.5"
+                      >
+                        <span>📋</span> Complete Intake Form Now →
+                      </Link>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-500 italic mt-2">
+                      Please check your email for your personal intake link or ask Dr. {therapist.name}.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Session Overview Box */}
           <div className="bg-gray-50 border border-gray-200 rounded-2xl p-6 text-left space-y-4">

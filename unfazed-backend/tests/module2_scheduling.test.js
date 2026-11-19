@@ -2,6 +2,7 @@ const request = require('supertest');
 const app = require('../src/app');
 const Therapist = require('../src/models/Therapist');
 const User = require('../src/models/User');
+const Client = require('../src/models/Client');
 const Availability = require('../src/models/Availability');
 const Session = require('../src/models/Session');
 const Waitlist = require('../src/models/Waitlist');
@@ -220,6 +221,17 @@ describe('Module 2: Scheduling System Tests', () => {
   // 3. Booking Validation & Double Booking Prevention (Completion Test)
   // ───────────────────────────────────────────────────────────────────────────
   describe('POST /api/scheduling/book', () => {
+    beforeEach(() => {
+      jest.spyOn(Client, 'findOne').mockResolvedValue(null);
+      jest.spyOn(Client, 'create').mockImplementation(async (data) => ({
+        _id: 'mock_client_record_001',
+        intakeStatus: 'pending',
+        intakeToken: 'test_token',
+        ...data,
+        save: jest.fn().mockResolvedValue(true),
+      }));
+    });
+
     it('should validate required fields for booking', async () => {
       const res = await request(app).post('/api/scheduling/book').send({});
       expect(res.status).toBe(422);
