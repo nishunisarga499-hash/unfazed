@@ -12,6 +12,7 @@ const authRouter = require('./routes/auth');
 const therapistsRouter = require('./routes/therapists');
 const schedulingRouter = require('./routes/scheduling');
 const clientsRouter = require('./routes/clients');
+const paymentsRouter = require('./routes/payments');
 
 const app = express();
 
@@ -41,7 +42,14 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: '10mb' }));
+app.use(
+  express.json({
+    limit: '10mb',
+    verify: (req, _res, buf) => {
+      req.rawBody = buf.toString();
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true }));
 
 // ── API Routes ─────────────────────────────────────────────────────────────
@@ -51,6 +59,7 @@ app.use('/api/therapists', therapistsRouter);
 app.use('/api/therapist', therapistsRouter); // Alias
 app.use('/api/scheduling', schedulingRouter);
 app.use('/api/clients', clientsRouter);
+app.use('/api/payments', paymentsRouter);
 
 // ── 404 Handler ────────────────────────────────────────────────────────────
 app.use((_req, res) => {

@@ -13,6 +13,7 @@ const AvailabilityPage       = lazy(() => import('../pages/therapist/Availabilit
 const CalendarPage           = lazy(() => import('../pages/therapist/CalendarPage'));
 const ClientsPage            = lazy(() => import('../pages/therapist/ClientsPage'));
 const ClientDetailPage       = lazy(() => import('../pages/therapist/ClientDetailPage'));
+const PaymentsPage           = lazy(() => import('../pages/therapist/PaymentsPage'));
 const IntakePage             = lazy(() => import('../pages/intake/IntakePage'));
 const BookingConfirmationPage = lazy(() => import('../pages/booking/BookingConfirmationPage'));
 const PublicProfilePage      = lazy(() => import('../pages/public/PublicProfilePage'));
@@ -72,6 +73,7 @@ const AppRoutes = () => (
         <Route path="/clients/:id" element={<ClientDetailPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/availability" element={<AvailabilityPage />} />
+        <Route path="/payments" element={<PaymentsPage />} />
         <Route path="/profile" element={<EditProfilePage />} />
         <Route path="/profile/edit" element={<EditProfilePage />} />
       </Route>

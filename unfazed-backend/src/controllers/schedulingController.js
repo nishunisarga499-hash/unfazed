@@ -195,7 +195,15 @@ const getPublicSlots = asyncHandler(async (req, res) => {
  * Enforces race condition handling & double-booking prevention.
  */
 const bookSlot = asyncHandler(async (req, res) => {
-  const { therapistId, slug, slotStart, slotEnd, service, clientDetails } = req.body;
+  const {
+    therapistId,
+    slug,
+    slotStart,
+    slotEnd,
+    service,
+    clientDetails,
+    advancePaymentRequired = false,
+  } = req.body;
 
   if (!slotStart || !slotEnd) {
     return sendError(res, { statusCode: 422, message: 'slotStart and slotEnd are required' });
@@ -318,7 +326,8 @@ const bookSlot = asyncHandler(async (req, res) => {
       slotStart: start,
       slotEnd: end,
       timezone: therapist.timezone || 'Asia/Kolkata',
-      status: 'confirmed',
+      status: advancePaymentRequired ? 'pending' : 'confirmed',
+      paymentStatus: 'pending',
       intakeCompleted: isIntakeComplete,
       isGated: !isIntakeComplete,
     });

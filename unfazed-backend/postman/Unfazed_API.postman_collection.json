@@ -11,7 +11,9 @@
     { "key": "SLUG", "value": "dr-priya-sharma", "type": "string" },
     { "key": "SESSION_ID", "value": "", "type": "string" },
     { "key": "CLIENT_ID", "value": "", "type": "string" },
-    { "key": "INTAKE_TOKEN", "value": "", "type": "string" }
+    { "key": "INTAKE_TOKEN", "value": "", "type": "string" },
+    { "key": "PAYMENT_ID", "value": "", "type": "string" },
+    { "key": "PACKAGE_ID", "value": "", "type": "string" }
   ],
   "item": [
     {
@@ -328,6 +330,115 @@
               "raw": "{\n  \"intakeForm\": {\n    \"personal\": {\n      \"dob\": \"1995-05-15\",\n      \"gender\": \"female\",\n      \"pronouns\": \"she/her\",\n      \"occupation\": \"Software Engineer\",\n      \"city\": \"Mumbai\",\n      \"state\": \"Maharashtra\",\n      \"relationshipStatus\": \"single\"\n    },\n    \"emergencyContact\": {\n      \"name\": \"Sunita Sen\",\n      \"relation\": \"Mother\",\n      \"phone\": \"9876543219\"\n    },\n    \"presentingConcerns\": {\n      \"primaryReasons\": [\"Anxiety & Worry\", \"Workplace Stress & Burnout\"],\n      \"description\": \"Experiencing frequent panic symptoms and insomnia related to work deliverables.\",\n      \"goals\": \"Improve emotional regulation and build healthy boundaries.\",\n      \"severity\": \"moderate\"\n    },\n    \"medicalHistory\": {\n      \"currentMedications\": \"None\",\n      \"medicalConditions\": \"None\",\n      \"previousTherapy\": false\n    },\n    \"preferences\": {\n      \"preferredFormat\": \"video\",\n      \"preferredLanguage\": \"English\"\n    }\n  },\n  \"consentAccepted\": true\n}"
             },
             "url": "{{BASE_URL}}/api/clients/intake/{{INTAKE_TOKEN}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments & Packages (Module 4)",
+      "item": [
+        {
+          "name": "POST /api/payments/create-order (Session Advance)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": \"{{SESSION_ID}}\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/payments/create-order"
+          }
+        },
+        {
+          "name": "POST /api/payments/create-order (Package Purchase)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"packageId\": \"{{PACKAGE_ID}}\",\n  \"clientId\": \"{{CLIENT_ID}}\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/payments/create-order"
+          }
+        },
+        {
+          "name": "POST /api/payments/verify (HMAC Verification)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razorpayOrderId\": \"order_mock_123\",\n  \"razorpayPaymentId\": \"pay_mock_456\",\n  \"razorpaySignature\": \"test_signature_valid\",\n  \"paymentId\": \"{{PAYMENT_ID}}\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/payments/verify"
+          }
+        },
+        {
+          "name": "POST /api/payments/redeem-package (Redeem Credit)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": \"{{SESSION_ID}}\",\n  \"packagePurchaseId\": \"{{PACKAGE_PURCHASE_ID}}\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/payments/redeem-package"
+          }
+        },
+        {
+          "name": "GET /api/payments/invoices/:paymentId/download (PDF)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/payments/invoices/{{PAYMENT_ID}}/download"
+          }
+        },
+        {
+          "name": "POST /api/payments/webhook (Razorpay Webhook)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-razorpay-signature", "value": "webhook_signature_hex" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"order.paid\",\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"pay_test_001\",\n        \"order_id\": \"order_test_001\",\n        \"amount\": 150000,\n        \"status\": \"captured\"\n      }\n    }\n  }\n}"
+            },
+            "url": "{{BASE_URL}}/api/payments/webhook"
+          }
+        },
+        {
+          "name": "GET /api/payments/packages (Public / Therapist)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/payments/packages?slug={{SLUG}}"
+          }
+        },
+        {
+          "name": "POST /api/payments/packages (Therapist Create)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"6-Session Care Package\",\n  \"sessionCount\": 6,\n  \"price\": 7499,\n  \"validityDays\": 180,\n  \"discountPercentage\": 15,\n  \"description\": \"Comprehensive 6-session therapeutic journey.\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/payments/packages"
+          }
+        },
+        {
+          "name": "GET /api/payments/history (Therapist Revenue)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/payments/history"
           }
         }
       ]

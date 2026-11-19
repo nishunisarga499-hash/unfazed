@@ -8,6 +8,7 @@ const therapistNav = [
   { label: 'Clients', href: '/clients', icon: '👥' },
   { label: 'Calendar', href: '/calendar', icon: '🗓️' },
   { label: 'Availability', href: '/availability', icon: '⏰' },
+  { label: 'Payments', href: '/payments', icon: '💳' },
   { label: 'Profile & Link', href: '/profile', icon: '👤' },
 ];
 

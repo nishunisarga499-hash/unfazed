@@ -1,17 +1,82 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
 import Navbar from '../../components/layout/Navbar';
 import Spinner from '../../components/ui/Spinner';
 import Alert from '../../components/ui/Alert';
 import { getSessionByIdAPI, cancelSessionAPI } from '../../api/scheduling';
+import { paymentAPI } from '../../api';
+import { openRazorpayModal } from '../../utils/razorpay';
 
 const BookingConfirmationPage = () => {
   const { sessionId } = useParams();
+  const location = useLocation();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [cancelled, setCancelled] = useState(false);
+
+  // Payment state
+  const [paymentInfo, setPaymentInfo] = useState(location.state?.payment || null);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState('');
+
+  const handlePayAdvance = async () => {
+    setPaying(true);
+    setPayError('');
+    try {
+      // 1. Create order
+      const orderRes = await paymentAPI.paymentAPI.createOrder({
+        sessionId: session._id,
+        therapistId: session.therapist?._id,
+      });
+
+      const orderData = orderRes.data.data;
+
+      // 2. Open Razorpay checkout modal
+      openRazorpayModal({
+        key: orderData.keyId,
+        amount: orderData.order.amount,
+        currency: 'INR',
+        name: session.therapist?.name || 'Unfazed Practice',
+        description: `${session.service?.name || 'Therapy Session'} Advance Payment`,
+        order_id: orderData.order.id,
+        prefill: {
+          name: session.clientDetails?.name,
+          email: session.clientDetails?.email,
+          phone: session.clientDetails?.phone,
+        },
+        onSuccess: async (rzpResp) => {
+          try {
+            const verifyRes = await paymentAPI.paymentAPI.verifyPayment({
+              razorpayOrderId: rzpResp.razorpay_order_id,
+              razorpayPaymentId: rzpResp.razorpay_payment_id,
+              razorpaySignature: rzpResp.razorpay_signature,
+              paymentId: orderData.paymentId,
+            });
+
+            setPaymentInfo(verifyRes.data.data.payment);
+            setSession((prev) => ({
+              ...prev,
+              paymentStatus: 'paid',
+              status: 'confirmed',
+            }));
+          } catch (vErr) {
+            setPayError(vErr.response?.data?.message || 'Payment signature verification failed');
+          } finally {
+            setPaying(false);
+          }
+        },
+        onError: (err) => {
+          setPayError(err.message || 'Payment was cancelled or failed.');
+          setPaying(false);
+        },
+      });
+    } catch (err) {
+      setPayError(err.response?.data?.message || 'Failed to initialize payment gateway');
+      setPaying(false);
+    }
+  };
 
   useEffect(() => {
     getSessionByIdAPI(sessionId)
@@ -219,6 +284,63 @@ const BookingConfirmationPage = () => {
               <p className="text-xs text-gray-500">{client.email} • {client.phone}</p>
             </div>
           </div>
+
+          {/* Payment & Invoicing Status Card (Module 4) */}
+          {!cancelled && (
+            <div className="card text-left p-5 border border-indigo-100 bg-gradient-to-r from-indigo-50/50 to-white shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg">💳</span>
+                    <h3 className="text-sm font-bold text-gray-900">
+                      Payment & Billing Status
+                    </h3>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        session.paymentStatus === 'paid'
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          : 'bg-amber-100 text-amber-800 border border-amber-200'
+                      }`}
+                    >
+                      {session.paymentStatus === 'paid' ? '✓ Paid & Confirmed' : '⚠️ Payment Pending'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {session.paymentStatus === 'paid'
+                      ? `Fee of ₹${service.price} captured. Official GST-compliant tax invoice generated.`
+                      : `Advance session fee of ₹${service.price} is pending. Confirm your spot online.`}
+                  </p>
+                  {payError && <p className="text-xs text-rose-600 font-semibold mt-1.5">{payError}</p>}
+                </div>
+
+                <div>
+                  {session.paymentStatus === 'paid' ? (
+                    (paymentInfo?._id || session.payment) && (
+                      <a
+                        href={paymentAPI.paymentAPI.getInvoiceDownloadUrl(
+                          paymentInfo?._id || session.payment
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5 shadow-sm"
+                      >
+                        <span>📄</span> Download Invoice (PDF)
+                      </a>
+                    )
+                  ) : (
+                    <button
+                      onClick={handlePayAdvance}
+                      disabled={paying}
+                      className="btn-primary text-xs py-2 px-4 inline-flex items-center gap-1.5 shadow-sm bg-indigo-600 hover:bg-indigo-700"
+                    >
+                      {paying ? <Spinner size="sm" /> : <span>💳</span>}
+                      <span>Pay ₹{service.price} Online</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Action Buttons */}
           {!cancelled && (

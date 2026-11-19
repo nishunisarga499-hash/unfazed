@@ -7,6 +7,7 @@ import {
   archiveClientAPI,
   resendIntakeLinkAPI,
 } from '../../api/client';
+import { paymentAPI } from '../../api';
 import Spinner from '../../components/ui/Spinner';
 import Alert from '../../components/ui/Alert';
 import { format } from 'date-fns';
@@ -35,6 +36,28 @@ const ClientDetailPage = () => {
   // Link copy feedback
   const [copiedLink, setCopiedLink] = useState(false);
 
+  // Billing & Payments (Module 4)
+  const [clientPayments, setClientPayments] = useState([]);
+  const [clientPackages, setClientPackages] = useState([]);
+  const [paymentsLoading, setPaymentsLoading] = useState(false);
+
+  const fetchPaymentsData = useCallback(async () => {
+    if (!id) return;
+    setPaymentsLoading(true);
+    try {
+      const [payRes, pkgRes] = await Promise.all([
+        paymentAPI.paymentAPI.getHistory(id).catch(() => ({ data: { data: { payments: [] } } })),
+        paymentAPI.paymentAPI.getClientPackages(id).catch(() => ({ data: { data: { packagePurchases: [] } } })),
+      ]);
+      setClientPayments(payRes.data?.data?.payments || []);
+      setClientPackages(pkgRes.data?.data?.packagePurchases || []);
+    } catch {
+      // Continue
+    } finally {
+      setPaymentsLoading(false);
+    }
+  }, [id]);
+
   const fetchClientData = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -54,8 +77,9 @@ const ClientDetailPage = () => {
   useEffect(() => {
     if (id) {
       fetchClientData();
+      fetchPaymentsData();
     }
-  }, [id, fetchClientData]);
+  }, [id, fetchClientData, fetchPaymentsData]);
 
   const handleSaveNotes = async () => {
     setSavingNotes(true);
@@ -626,29 +650,148 @@ const ClientDetailPage = () => {
           </div>
         )}
 
-        {/* TAB 5: BILLING & PAYMENTS (Module 4 Placeholder) */}
+        {/* TAB 5: BILLING, PACKAGES & INVOICES (Module 4) */}
         {activeTab === 'payments' && (
-          <div className="card p-8 text-center bg-gray-50/60 border border-gray-200">
-            <span className="text-4xl block mb-2">💳</span>
-            <h3 className="text-base font-bold text-gray-800">
-              Payments & Automated Invoicing (Module 4)
-            </h3>
-            <p className="text-xs text-gray-500 max-w-md mx-auto mt-1 mb-4">
-              Razorpay integration, automated GST invoices, session fee tracking, and refund processing will be integrated in Module 4.
-            </p>
-            <div className="bg-white p-4 rounded-xl border border-gray-200 max-w-sm mx-auto text-left text-xs space-y-2">
-              <div className="flex justify-between text-gray-600">
-                <span>Completed Sessions:</span>
-                <span className="font-bold">
-                  {sessions.filter((s) => s.status === 'completed').length}
+          <div className="space-y-6">
+            {/* Active Packages Summary */}
+            <div className="card p-5 space-y-3">
+              <h3 className="text-sm font-bold text-gray-900 flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <span>📦</span> Client Package Credits
+                </span>
+                <span className="text-xs text-gray-400 font-normal">
+                  {clientPackages.length} package(s) on file
+                </span>
+              </h3>
+
+              {paymentsLoading ? (
+                <div className="py-4 text-center">
+                  <Spinner size="sm" />
+                </div>
+              ) : clientPackages.length === 0 ? (
+                <div className="bg-gray-50 p-4 rounded-xl text-center text-xs text-gray-500 border border-gray-100">
+                  No active session packages purchased for this client yet.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {clientPackages.map((pkg) => (
+                    <div
+                      key={pkg._id}
+                      className={clsx(
+                        'p-4 rounded-xl border text-xs space-y-2',
+                        pkg.status === 'active'
+                          ? 'bg-indigo-50/50 border-indigo-200'
+                          : 'bg-gray-50 border-gray-200 opacity-75'
+                      )}
+                    >
+                      <div className="flex justify-between items-center">
+                        <span className="font-bold text-gray-900">{pkg.packageName}</span>
+                        <span
+                          className={clsx(
+                            'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase',
+                            pkg.status === 'active' && 'bg-emerald-100 text-emerald-800',
+                            pkg.status === 'exhausted' && 'bg-gray-200 text-gray-700',
+                            pkg.status === 'expired' && 'bg-rose-100 text-rose-700'
+                          )}
+                        >
+                          {pkg.status}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between text-gray-600 pt-1">
+                        <span>Remaining Sessions:</span>
+                        <span className="font-extrabold text-indigo-700">
+                          {pkg.remainingSessions} / {pkg.totalSessions} credits
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between text-[11px] text-gray-500">
+                        <span>Expires On:</span>
+                        <span>{format(new Date(pkg.expiresAt), 'MMM d, yyyy')}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Payment Transactions & Invoices Table */}
+            <div className="card p-0 overflow-hidden shadow-xs border border-gray-200">
+              <div className="p-4 border-b border-gray-100 flex justify-between items-center">
+                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <span>💳</span> Payment History & Tax Invoices
+                </h3>
+                <span className="text-xs text-gray-400">
+                  Total Paid: ₹{clientPayments.filter((p) => p.status === 'captured').reduce((s, p) => s + p.amount, 0).toLocaleString('en-IN')}
                 </span>
               </div>
-              <div className="flex justify-between text-gray-600">
-                <span>Total Scheduled Value:</span>
-                <span className="font-bold text-primary-700">
-                  ₹{sessions.reduce((acc, s) => acc + (s.service?.price || 0), 0)}
-                </span>
-              </div>
+
+              {clientPayments.length === 0 ? (
+                <div className="p-8 text-center text-xs text-gray-500">
+                  No billing transactions recorded for this client.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-gray-50 border-b border-gray-200 text-gray-500 font-bold uppercase tracking-wider text-[11px]">
+                      <tr>
+                        <th className="py-3 px-4">Date</th>
+                        <th className="py-3 px-4">Payment Type</th>
+                        <th className="py-3 px-4">Amount</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Invoice #</th>
+                        <th className="py-3 px-4 text-right">Download</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {clientPayments.map((p) => (
+                        <tr key={p._id} className="hover:bg-gray-50/60 transition-colors">
+                          <td className="py-3 px-4 font-medium text-gray-600">
+                            {format(new Date(p.createdAt), 'MMM d, yyyy h:mm a')}
+                          </td>
+                          <td className="py-3 px-4 capitalize font-medium text-gray-800">
+                            {p.paymentType === 'session_fee' && '🩺 Session Fee'}
+                            {p.paymentType === 'package_purchase' && '📦 Package Buy'}
+                            {p.paymentType === 'package_redemption' && '🎟️ Package Credit'}
+                          </td>
+                          <td className="py-3 px-4 font-bold text-gray-900">
+                            {p.amount === 0 ? '₹0 (Credit)' : `₹${p.amount.toLocaleString('en-IN')}`}
+                          </td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={clsx(
+                                'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase',
+                                p.status === 'captured' && 'bg-emerald-50 text-emerald-700',
+                                p.status === 'created' && 'bg-amber-50 text-amber-700',
+                                p.status === 'failed' && 'bg-rose-50 text-rose-700'
+                              )}
+                            >
+                              {p.status}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 font-mono text-[11px] text-gray-600">
+                            {p.invoiceNumber || '—'}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            {p.status === 'captured' ? (
+                              <a
+                                href={paymentAPI.paymentAPI.getInvoiceDownloadUrl(p._id)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 hover:text-primary-800 bg-primary-50 px-2 py-1 rounded"
+                              >
+                                <span>📄</span> PDF
+                              </a>
+                            ) : (
+                              <span className="text-gray-300">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}

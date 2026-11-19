@@ -3,6 +3,8 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { format, addDays, parseISO } from 'date-fns';
 import { getPublicProfileAPI } from '../../api/therapist';
 import { getPublicSlotsAPI, bookSlotAPI, joinWaitlistAPI } from '../../api/scheduling';
+import { paymentAPI } from '../../api';
+import { openRazorpayModal } from '../../utils/razorpay';
 import Spinner from '../../components/ui/Spinner';
 import Alert from '../../components/ui/Alert';
 import Navbar from '../../components/layout/Navbar';
@@ -38,6 +40,13 @@ const PublicProfilePage = () => {
   const [bookingError, setBookingError] = useState('');
   const [waitlistSuccess, setWaitlistSuccess] = useState('');
 
+  // Payment & Packages state (Module 4)
+  const [packages, setPackages] = useState([]);
+  const [paymentMode, setPaymentMode] = useState('online'); // 'online' | 'later'
+  const [buyingPackage, setBuyingPackage] = useState(null);
+  const [packageBuying, setPackageBuying] = useState(false);
+  const [packageSuccess, setPackageSuccess] = useState('');
+
   // Fetch therapist profile
   useEffect(() => {
     const cleanSlug = slug.replace(/^dr-/, '');
@@ -56,6 +65,14 @@ const PublicProfilePage = () => {
         setTherapist(data);
         if (data.services && data.services.length > 0) {
           setSelectedService(data.services[0]);
+        }
+
+        // Fetch packages for this therapist
+        try {
+          const pkgRes = await paymentAPI.paymentAPI.getPackages(data.slug);
+          setPackages(pkgRes.data.data.packages || []);
+        } catch {
+          setPackages([]);
         }
       } catch (err) {
         setError(
@@ -119,11 +136,13 @@ const PublicProfilePage = () => {
     setBookingError('');
 
     try {
+      const isAdvance = paymentMode === 'online';
       const res = await bookSlotAPI({
         slug: therapist.slug,
         therapistId: therapist._id,
         slotStart: bookingSlot.slotStart,
         slotEnd: bookingSlot.slotEnd,
+        advancePaymentRequired: isAdvance,
         service: selectedService || {
           name: 'Consultation',
           duration: 50,
@@ -139,6 +158,65 @@ const PublicProfilePage = () => {
 
       const session = res.data.data.session;
       const client = res.data.data.client;
+
+      if (isAdvance) {
+        // Trigger Razorpay advance payment
+        try {
+          const orderRes = await paymentAPI.paymentAPI.createOrder({
+            sessionId: session._id,
+            therapistId: therapist._id,
+          });
+          const orderData = orderRes.data.data;
+
+          openRazorpayModal({
+            key: orderData.keyId,
+            amount: orderData.order.amount,
+            currency: 'INR',
+            name: therapist.name,
+            description: `${session.service?.name || 'Therapy'} Advance Booking`,
+            order_id: orderData.order.id,
+            prefill: {
+              name: clientForm.name.trim(),
+              email: clientForm.email.trim(),
+              phone: clientForm.phone.trim(),
+            },
+            onSuccess: async (rzpResp) => {
+              try {
+                const verifyRes = await paymentAPI.paymentAPI.verifyPayment({
+                  razorpayOrderId: rzpResp.razorpay_order_id,
+                  razorpayPaymentId: rzpResp.razorpay_payment_id,
+                  razorpaySignature: rzpResp.razorpay_signature,
+                  paymentId: orderData.paymentId,
+                });
+                setBookingSlot(null);
+                navigate(`/booking/confirmed/${session._id}`, {
+                  state: {
+                    session: { ...session, paymentStatus: 'paid', status: 'confirmed' },
+                    therapist,
+                    client,
+                    payment: verifyRes.data.data.payment,
+                  },
+                });
+              } catch {
+                setBookingSlot(null);
+                navigate(`/booking/confirmed/${session._id}`, {
+                  state: { session, therapist, client },
+                });
+              }
+            },
+            onError: () => {
+              setBookingSlot(null);
+              navigate(`/booking/confirmed/${session._id}`, {
+                state: { session, therapist, client },
+              });
+            },
+          });
+          return;
+        } catch {
+          // Fall back to standard confirmation if gateway init fails
+        }
+      }
+
       // Close modal and navigate to confirmation screen
       setBookingSlot(null);
       navigate(`/booking/confirmed/${session._id}`, {
@@ -198,6 +276,74 @@ const PublicProfilePage = () => {
       setBookingError(err.response?.data?.message || 'Failed to join waitlist.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Buy Package handler (Module 4)
+  const handleBuyPackage = async (e) => {
+    e.preventDefault();
+    if (!clientForm.name.trim() || !clientForm.email.trim() || !clientForm.phone.trim()) {
+      setBookingError('Please enter your name, email, and phone number.');
+      return;
+    }
+
+    setPackageBuying(true);
+    setBookingError('');
+
+    try {
+      // 1. Create client first or find via appointment endpoint/order
+      const orderRes = await paymentAPI.paymentAPI.createOrder({
+        packageId: buyingPackage._id,
+        therapistId: therapist._id,
+        clientDetails: {
+          name: clientForm.name.trim(),
+          email: clientForm.email.trim(),
+          phone: clientForm.phone.trim(),
+        },
+      });
+
+      const orderData = orderRes.data.data;
+
+      // 2. Open Razorpay modal
+      openRazorpayModal({
+        key: orderData.keyId,
+        amount: orderData.order.amount,
+        currency: 'INR',
+        name: therapist.name,
+        description: `${buyingPackage.name} (${buyingPackage.sessionCount} Sessions)`,
+        order_id: orderData.order.id,
+        prefill: {
+          name: clientForm.name.trim(),
+          email: clientForm.email.trim(),
+          phone: clientForm.phone.trim(),
+        },
+        onSuccess: async (rzpResp) => {
+          try {
+            await paymentAPI.paymentAPI.verifyPayment({
+              razorpayOrderId: rzpResp.razorpay_order_id,
+              razorpayPaymentId: rzpResp.razorpay_payment_id,
+              razorpaySignature: rzpResp.razorpay_signature,
+              paymentId: orderData.paymentId,
+            });
+            setPackageSuccess(
+              `🎉 Congratulations! You have successfully purchased "${buyingPackage.name}". ${buyingPackage.sessionCount} session credits are now credited to your account!`
+            );
+            setBuyingPackage(null);
+            setTimeout(() => setPackageSuccess(''), 6000);
+          } catch {
+            setBookingError('Payment verification failed on server.');
+          } finally {
+            setPackageBuying(false);
+          }
+        },
+        onError: (err) => {
+          setBookingError(err.message || 'Payment was cancelled.');
+          setPackageBuying(false);
+        },
+      });
+    } catch (err) {
+      setBookingError(err.response?.data?.message || 'Failed to initiate package order.');
+      setPackageBuying(false);
     }
   };
 
@@ -395,6 +541,97 @@ const PublicProfilePage = () => {
                       </div>
                     );
                   })}
+                </div>
+              )}
+            </div>
+
+            {/* Session Packages Section (Module 4) */}
+            <div className="card border-indigo-100 bg-gradient-to-b from-indigo-50/30 to-white">
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                  <span>📦</span> Session Packages
+                </h2>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-100/70 px-2 py-0.5 rounded-full">
+                  Save up to 20%
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mb-3.5 leading-relaxed">
+                Commit to your mental health journey. Purchase bundles of 3, 6, or 12 sessions and redeem credits as you schedule.
+              </p>
+
+              {packageSuccess && (
+                <Alert type="success" message={packageSuccess} className="mb-3" />
+              )}
+
+              {packages.length === 0 ? (
+                <div className="space-y-2.5">
+                  {[
+                    { count: 3, price: 3999, discount: 10, valid: 90 },
+                    { count: 6, price: 7499, discount: 15, valid: 180 },
+                    { count: 12, price: 13999, discount: 20, valid: 365 },
+                  ].map((pkg, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-xl border border-gray-200 bg-white hover:border-indigo-300 transition-all flex items-center justify-between shadow-2xs"
+                    >
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-gray-900 text-xs">
+                            {pkg.count} Sessions Bundle
+                          </span>
+                          <span className="text-[9px] font-bold uppercase bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded">
+                            {pkg.discount}% OFF
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-gray-400 mt-0.5">
+                          Valid {pkg.valid} days • ₹{Math.round(pkg.price / pkg.count)}/session
+                        </p>
+                      </div>
+                      <button
+                        onClick={() =>
+                          setBuyingPackage({
+                            _id: `default_${pkg.count}`,
+                            name: `${pkg.count} Sessions Care Package`,
+                            sessionCount: pkg.count,
+                            price: pkg.price,
+                            validityDays: pkg.valid,
+                          })
+                        }
+                        className="btn-primary text-[11px] py-1 px-2.5 shadow-2xs"
+                      >
+                        Buy ₹{pkg.price.toLocaleString('en-IN')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {packages.map((pkg) => (
+                    <div
+                      key={pkg._id}
+                      className="p-3.5 rounded-xl border border-indigo-100 bg-white hover:border-indigo-300 transition-all flex items-center justify-between shadow-2xs"
+                    >
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-gray-900 text-xs">{pkg.name}</span>
+                          {pkg.discountPercentage > 0 && (
+                            <span className="text-[9px] font-bold uppercase bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded">
+                              {pkg.discountPercentage}% OFF
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-gray-500 mt-0.5">
+                          {pkg.sessionCount} sessions • Valid {pkg.validityDays} days
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => setBuyingPackage(pkg)}
+                        className="btn-primary text-xs py-1 px-3 shadow-2xs"
+                      >
+                        Buy ₹{pkg.price.toLocaleString('en-IN')}
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -689,6 +926,62 @@ const PublicProfilePage = () => {
                 />
               </div>
 
+              {/* Payment Mode Selector (Module 4) */}
+              <div className="border border-indigo-100 bg-indigo-50/40 rounded-xl p-3 space-y-2">
+                <span className="text-xs font-bold text-gray-800 block">
+                  Select Payment Option:
+                </span>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <label
+                    className={clsx(
+                      'p-2.5 rounded-lg border cursor-pointer flex flex-col justify-between transition-all',
+                      paymentMode === 'online'
+                        ? 'border-indigo-600 bg-white shadow-xs font-semibold text-indigo-900 ring-1 ring-indigo-500'
+                        : 'border-gray-200 bg-white/70 text-gray-600'
+                    )}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="radio"
+                        name="paymentMode"
+                        value="online"
+                        checked={paymentMode === 'online'}
+                        onChange={() => setPaymentMode('online')}
+                        className="text-indigo-600"
+                      />
+                      <span>💳 Advance Online</span>
+                    </div>
+                    <span className="text-[10px] text-gray-400 mt-1 pl-4">
+                      Razorpay UPI / Card / NetBanking
+                    </span>
+                  </label>
+
+                  <label
+                    className={clsx(
+                      'p-2.5 rounded-lg border cursor-pointer flex flex-col justify-between transition-all',
+                      paymentMode === 'later'
+                        ? 'border-indigo-600 bg-white shadow-xs font-semibold text-indigo-900 ring-1 ring-indigo-500'
+                        : 'border-gray-200 bg-white/70 text-gray-600'
+                    )}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="radio"
+                        name="paymentMode"
+                        value="later"
+                        checked={paymentMode === 'later'}
+                        onChange={() => setPaymentMode('later')}
+                        className="text-indigo-600"
+                      />
+                      <span>💵 Pay at Session</span>
+                    </div>
+                    <span className="text-[10px] text-gray-400 mt-1 pl-4">
+                      Pay in clinic / later
+                    </span>
+                  </label>
+                </div>
+              </div>
+
               <p className="text-[11px] text-gray-400">
                 🔒 Your consultation request is private & encrypted. Real-time race condition
                 protection guarantees your reserved slot cannot be double-booked.
@@ -708,7 +1001,11 @@ const PublicProfilePage = () => {
                   className="btn-primary text-xs flex items-center gap-1.5"
                 >
                   {submitting && <Spinner size="sm" />}
-                  <span>Confirm Appointment</span>
+                  <span>
+                    {paymentMode === 'online'
+                      ? `Pay ₹${selectedService?.price || 1500} & Confirm`
+                      : 'Confirm Appointment'}
+                  </span>
                 </button>
               </div>
             </form>
@@ -820,6 +1117,123 @@ const PublicProfilePage = () => {
                 </form>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Package Purchase Checkout Modal (Module 4) ──────────────────── */}
+      {buyingPackage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl relative animate-in fade-in zoom-in-95 duration-150">
+            <button
+              onClick={() => {
+                setBuyingPackage(null);
+                setBookingError('');
+              }}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-lg"
+            >
+              ✕
+            </button>
+
+            <div className="mb-4">
+              <span className="text-xs font-bold text-indigo-600 uppercase tracking-wider">
+                Multi-Session Package Checkout
+              </span>
+              <h3 className="text-xl font-extrabold text-gray-900 mt-0.5">
+                {buyingPackage.name}
+              </h3>
+              <p className="text-xs text-gray-500">with {therapist.name}</p>
+            </div>
+
+            {/* Package Summary Box */}
+            <div className="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5 mb-5 text-xs text-indigo-900 space-y-1.5">
+              <div className="flex justify-between font-medium">
+                <span>Included Sessions:</span>
+                <span className="font-extrabold">{buyingPackage.sessionCount} Sessions</span>
+              </div>
+              <div className="flex justify-between font-medium">
+                <span>Validity Period:</span>
+                <span className="font-semibold">{buyingPackage.validityDays} Days</span>
+              </div>
+              <div className="flex justify-between font-medium pt-1 border-t border-indigo-100/70">
+                <span>Total Package Price:</span>
+                <span className="font-extrabold text-sm text-indigo-950">
+                  ₹{buyingPackage.price.toLocaleString('en-IN')}
+                </span>
+              </div>
+            </div>
+
+            {bookingError && <Alert type="error" message={bookingError} className="mb-4" />}
+
+            <form onSubmit={handleBuyPackage} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Full Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  name="name"
+                  required
+                  placeholder="e.g. Arjun Kapoor"
+                  value={clientForm.name}
+                  onChange={handleInputChange}
+                  className="input-field text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Email Address <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    name="email"
+                    required
+                    placeholder="arjun@example.com"
+                    value={clientForm.email}
+                    onChange={handleInputChange}
+                    className="input-field text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Phone (WhatsApp) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    name="phone"
+                    required
+                    placeholder="9876543210"
+                    value={clientForm.phone}
+                    onChange={handleInputChange}
+                    className="input-field text-sm"
+                  />
+                </div>
+              </div>
+
+              <p className="text-[11px] text-gray-400">
+                🔒 Secured by Razorpay. An automated GST invoice is instantly generated upon payment.
+              </p>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setBuyingPackage(null)}
+                  className="btn-secondary text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={packageBuying}
+                  className="btn-primary text-xs flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700"
+                >
+                  {packageBuying && <Spinner size="sm" />}
+                  <span>Pay ₹{buyingPackage.price.toLocaleString('en-IN')} with Razorpay</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -242,7 +242,66 @@ GET http://localhost:5000/api/health
 6. **Therapist CRM Workspace (`ClientsPage.jsx` & `ClientDetailPage.jsx`)**:
    - Fast search by client name, email, or phone.
    - Multi-parameter filtering by status (`active`, `inactive`, `archived`) and intake completion.
-   - Tabbed client profile: Clinical Intake, Consent Audit Trail, Module 2 Session History, Private Notes Editor, and Payment Gateway placeholder.
+   - Tabbed client profile: Clinical Intake, Consent Audit Trail, Module 2 Session History, Private Notes Editor, and Payment Gateway billing.
+
+---
+
+### 💳 Module 4 Architecture: Payments, Invoicing & Session Packages
+
+1. **Razorpay Test Mode Integration (`paymentService.js` & `razorpay.js`)**:
+   - Server-side Razorpay order creation (`POST /api/payments/create-order`) converts INR to paise.
+   - Client-side checkout injection and modal trigger (`openRazorpayModal`).
+   - Server-side HMAC-SHA256 signature verification (`POST /api/payments/verify`) using `crypto.createHmac('sha256', secret).update(order_id + '|' + payment_id).digest('hex')`.
+   - Idempotent capture: re-submitting an already verified order returns existing payment record without duplicate billing.
+
+2. **Advance Payment During Booking**:
+   - When advance payment is required, appointment slots are booked with `status: 'pending'` and `paymentStatus: 'pending'`.
+   - Double-booking prevention preserves the slot reservation during payment checkout.
+   - Once payment signature is verified, session status atomically transitions to `status: 'confirmed'` and `paymentStatus: 'paid'`.
+
+3. **Multi-Session Packages (3, 6, 12 Sessions) (`Package.js` & `PackagePurchase.js`)**:
+   - Therapists configure custom bundles with validity windows and package discounts.
+   - Clients buy packages directly from the therapist's branded public page.
+   - Clients redeem session credits (`POST /api/payments/redeem-package`) against active package balances without re-charging.
+   - **Package Expiry Tracking**: Checks `expiresAt` against current time. Expired packages are blocked from redemption and marked `expired`.
+   - **Exhaustion Enforcement**: Packages with 0 remaining sessions are blocked and marked `exhausted`.
+
+4. **Automated Tax Invoicing (PDFKit) (`invoiceService.js`)**:
+   - Instant GST-ready PDF invoice generated upon successful payment.
+   - Includes unique serial invoice number (`INV-YYYY-XXXXXX`), practice provider info, client details, line items, transaction date, payment ID, and payment method.
+   - Client and therapist can stream and download the PDF at `GET /api/payments/invoices/:paymentId/download`.
+
+5. **Razorpay Webhooks & Raw Body Verification (`handleWebhook`)**:
+   - Endpoint `POST /api/payments/webhook` verifies webhook HMAC signature against the raw unparsed request payload (`req.rawBody`).
+   - Supports asynchronous payment confirmations: `order.paid`, `payment.captured`, and `payment.failed`.
+   - Handlers are strictly idempotent using `webhookProcessed` flag to avoid double-crediting on retries.
+
+6. **Therapist Financial Analytics & Client Billing Workspace (`PaymentsPage.jsx`)**:
+   - Real-time revenue KPI summary: Total Revenue (₹), Captured Payments, and Configured Packages.
+   - Searchable transaction ledger with direct PDF invoice download links.
+   - Integrated into `ClientDetailPage.jsx` under "Billing & Invoicing" showing individual client balance and payment history.
+
+#### ⚙️ Configuring Razorpay Test Keys & Webhooks
+
+Add the following credentials to `unfazed-backend/.env`:
+```env
+RAZORPAY_KEY_ID=rzp_test_YourKeyIdHere
+RAZORPAY_KEY_SECRET=YourKeySecretHere
+RAZORPAY_WEBHOOK_SECRET=YourWebhookSecretHere
+```
+
+To test Razorpay webhooks locally with live Razorpay Test events:
+1. Start a local tunnel forwarding port 5000:
+   ```bash
+   npx localtunnel --port 5000
+   # or
+   ngrok http 5000
+   ```
+2. In Razorpay Dashboard -> **Settings** -> **Webhooks**:
+   - Set **Webhook URL** to: `https://<your-tunnel-url>.loca.lt/api/payments/webhook`
+   - Set **Secret** to your `RAZORPAY_WEBHOOK_SECRET`.
+   - Check events: `order.paid`, `payment.captured`, `payment.failed`.
+3. Perform a test transaction with Razorpay Test UPI or card details.
 
 ---
 
