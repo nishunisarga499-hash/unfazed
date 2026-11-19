@@ -14,6 +14,20 @@ const sessionSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    clientRecord: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Client',
+      default: null,
+      index: true,
+    },
+    intakeCompleted: {
+      type: Boolean,
+      default: false,
+    },
+    isGated: {
+      type: Boolean,
+      default: true,
+    },
     clientDetails: {
       name: {
         type: String,

@@ -2,12 +2,14 @@ const Availability = require('../models/Availability');
 const Session = require('../models/Session');
 const Therapist = require('../models/Therapist');
 const User = require('../models/User');
+const Client = require('../models/Client');
 const Waitlist = require('../models/Waitlist');
 const { generateAvailableSlots } = require('../services/slotService');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 const { slugify } = require('../utils/slugify');
 const { addDays, parseISO, differenceInHours } = require('date-fns');
+const crypto = require('crypto');
 
 /**
  * GET /api/scheduling/availability
@@ -260,12 +262,48 @@ const bookSlot = asyncHandler(async (req, res) => {
     }
   }
 
+  // ── Client CRM Integration (Module 3) ──────────────────────────────────────
+  let clientRecord = await Client.findOne({
+    therapist: therapist._id,
+    email: clientDetails.email.toLowerCase().trim(),
+  });
+
+  const generatedToken = crypto.randomBytes(32).toString('hex');
+  const tokenExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days valid
+
+  if (!clientRecord) {
+    clientRecord = await Client.create({
+      therapist: therapist._id,
+      user: clientUser ? clientUser._id : null,
+      name: clientDetails.name.trim(),
+      email: clientDetails.email.toLowerCase().trim(),
+      phone: clientDetails.phone.trim(),
+      status: 'active',
+      intakeStatus: 'pending',
+      intakeToken: generatedToken,
+      intakeTokenExpiresAt: tokenExpiry,
+      totalSessions: 1,
+      lastSessionDate: start,
+    });
+  } else {
+    clientRecord.totalSessions = (clientRecord.totalSessions || 0) + 1;
+    clientRecord.lastSessionDate = start;
+    if (clientRecord.intakeStatus === 'pending' && !clientRecord.intakeToken) {
+      clientRecord.intakeToken = generatedToken;
+      clientRecord.intakeTokenExpiresAt = tokenExpiry;
+    }
+    await clientRecord.save();
+  }
+
+  const isIntakeComplete = clientRecord.intakeStatus === 'completed';
+
   // ── ATOMIC INSERT WITH UNIQUE COMPOUND INDEX ────────────────────────────────
   let session;
   try {
     session = await Session.create({
       therapist: therapist._id,
       client: clientUser ? clientUser._id : null,
+      clientRecord: clientRecord._id,
       clientDetails: {
         name: clientDetails.name.trim(),
         email: clientDetails.email.toLowerCase().trim(),
@@ -281,6 +319,8 @@ const bookSlot = asyncHandler(async (req, res) => {
       slotEnd: end,
       timezone: therapist.timezone || 'Asia/Kolkata',
       status: 'confirmed',
+      intakeCompleted: isIntakeComplete,
+      isGated: !isIntakeComplete,
     });
   } catch (err) {
     // Duplicate key error code 11000 from MongoDB unique compound index
@@ -298,6 +338,14 @@ const bookSlot = asyncHandler(async (req, res) => {
     message: 'Appointment booked successfully!',
     data: {
       session,
+      client: {
+        _id: clientRecord._id,
+        name: clientRecord.name,
+        email: clientRecord.email,
+        intakeStatus: clientRecord.intakeStatus,
+        intakeToken: clientRecord.intakeToken,
+        intakeUrl: !isIntakeComplete ? `/intake/${clientRecord.intakeToken}` : null,
+      },
       therapist: {
         name: therapist.name,
         slug: therapist.slug,
@@ -341,7 +389,8 @@ const listSessions = asyncHandler(async (req, res) => {
 const getSessionById = asyncHandler(async (req, res) => {
   const session = await Session.findById(req.params.id)
     .populate('therapist', 'name slug email phone city')
-    .populate('client', 'name email phone');
+    .populate('client', 'name email phone')
+    .populate('clientRecord', 'intakeStatus intakeToken');
 
   if (!session) {
     return sendError(res, { statusCode: 404, message: 'Session not found' });

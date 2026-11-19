@@ -5,6 +5,7 @@ import clsx from 'clsx';
 
 const therapistNav = [
   { label: 'Dashboard', href: '/dashboard', icon: '📊' },
+  { label: 'Clients', href: '/clients', icon: '👥' },
   { label: 'Calendar', href: '/calendar', icon: '🗓️' },
   { label: 'Availability', href: '/availability', icon: '⏰' },
   { label: 'Profile & Link', href: '/profile', icon: '👤' },
@@ -100,7 +101,9 @@ const DashboardLayout = ({ children }) => {
               to={item.href}
               className={clsx(
                 'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
-                location.pathname === item.href || (item.href === '/profile' && location.pathname.startsWith('/profile'))
+                location.pathname === item.href ||
+                (item.href === '/profile' && location.pathname.startsWith('/profile')) ||
+                (item.href === '/clients' && location.pathname.startsWith('/clients'))
                   ? 'bg-primary-50 text-primary-700 font-semibold'
                   : 'text-gray-600 hover:bg-gray-100'
               )}

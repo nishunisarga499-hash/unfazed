@@ -11,6 +11,7 @@ const healthRouter = require('./routes/health');
 const authRouter = require('./routes/auth');
 const therapistsRouter = require('./routes/therapists');
 const schedulingRouter = require('./routes/scheduling');
+const clientsRouter = require('./routes/clients');
 
 const app = express();
 
@@ -49,6 +50,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/therapists', therapistsRouter);
 app.use('/api/therapist', therapistsRouter); // Alias
 app.use('/api/scheduling', schedulingRouter);
+app.use('/api/clients', clientsRouter);
 
 // ── 404 Handler ────────────────────────────────────────────────────────────
 app.use((_req, res) => {

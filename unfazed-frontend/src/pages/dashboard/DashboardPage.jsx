@@ -4,6 +4,7 @@ import DashboardLayout from '../../components/layout/DashboardLayout';
 import { useAuth } from '../../context/AuthContext';
 import useTherapistProfile from '../../hooks/useTherapistProfile';
 import { listSessionsAPI } from '../../api/scheduling';
+import { listClientsAPI } from '../../api/client';
 import Spinner from '../../components/ui/Spinner';
 
 const StatCard = ({ label, value, icon, subtitle }) => (
@@ -23,6 +24,7 @@ const DashboardPage = () => {
   const { user } = useAuth();
   const { therapist, loading: profileLoading } = useTherapistProfile();
   const [sessionsCount, setSessionsCount] = useState(0);
+  const [clientsCount, setClientsCount] = useState(0);
 
   const isTherapist = user?.role === 'therapist';
   const slug = therapist?.slug;
@@ -33,6 +35,12 @@ const DashboardPage = () => {
       listSessionsAPI({ status: 'confirmed' })
         .then((res) => {
           setSessionsCount(res.data.data.sessions?.length || 0);
+        })
+        .catch(() => {});
+
+      listClientsAPI({ limit: 1 })
+        .then((res) => {
+          setClientsCount(res.data.meta?.total || 0);
         })
         .catch(() => {});
     }
@@ -102,7 +110,7 @@ const DashboardPage = () => {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
           <StatCard label="Active Services" value={therapist?.services?.length || 1} icon="💼" subtitle="Consultation formats" />
           <StatCard label="Upcoming Sessions" value={sessionsCount} icon="📅" subtitle="Scheduled appointments" />
-          <StatCard label="Active Clients" value="0" icon="👥" subtitle="Module 3 (Client CRM)" />
+          <StatCard label="Total Clients" value={clientsCount} icon="👥" subtitle="Registered clinical clients" />
           <StatCard label="Monthly Revenue" value="₹0" icon="₹" subtitle="Module 4 (Payments)" />
         </div>
       ) : (
@@ -116,6 +124,21 @@ const DashboardPage = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div className="card space-y-3">
           <div className="flex items-center gap-2">
+            <span className="text-xl">👥</span>
+            <h2 className="text-base font-bold text-gray-900">Clients CRM</h2>
+          </div>
+          <p className="text-xs text-gray-500 leading-relaxed">
+            Search clinical clients, review digital intake forms, emergency contacts, and consent audits.
+          </p>
+          <div className="pt-2">
+            <Link to="/clients" className="btn-primary text-xs">
+              Manage Clients →
+            </Link>
+          </div>
+        </div>
+
+        <div className="card space-y-3">
+          <div className="flex items-center gap-2">
             <span className="text-xl">🗓️</span>
             <h2 className="text-base font-bold text-gray-900">Appointment Calendar</h2>
           </div>
@@ -123,7 +146,7 @@ const DashboardPage = () => {
             View all client appointments, reschedule or cancel sessions, and track client attendance.
           </p>
           <div className="pt-2">
-            <Link to="/calendar" className="btn-primary text-xs">
+            <Link to="/calendar" className="btn-secondary text-xs">
               Open Calendar →
             </Link>
           </div>
@@ -140,21 +163,6 @@ const DashboardPage = () => {
           <div className="pt-2">
             <Link to="/availability" className="btn-secondary text-xs">
               Manage Hours →
-            </Link>
-          </div>
-        </div>
-
-        <div className="card space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">👤</span>
-            <h2 className="text-base font-bold text-gray-900">Practice & Link</h2>
-          </div>
-          <p className="text-xs text-gray-500 leading-relaxed">
-            Update your bio, languages, city location, pricing, and custom URL slug to attract clients.
-          </p>
-          <div className="pt-2">
-            <Link to="/profile" className="btn-secondary text-xs">
-              Edit Practice Details →
             </Link>
           </div>
         </div>
@@ -176,9 +184,17 @@ const DashboardPage = () => {
             <span className="text-green-600 font-bold">✓</span>
             <span><strong>Module 2:</strong> Scheduling, Slot Generator & Double-Booking Guard</span>
           </p>
+          <p className="flex items-center gap-2">
+            <span className="text-green-600 font-bold">✓</span>
+            <span><strong>Module 3:</strong> Client CRM, Clinical Intake & Digital Consent</span>
+          </p>
           <p className="flex items-center gap-2 text-gray-400">
             <span>○</span>
-            <span><strong>Module 3:</strong> Client CRM & Medical History (Next)</span>
+            <span><strong>Module 4:</strong> Payments, Razorpay & Automated Invoicing (Next)</span>
+          </p>
+          <p className="flex items-center gap-2 text-gray-400">
+            <span>○</span>
+            <span><strong>Module 5:</strong> Clinical Notes & TipTap Editor</span>
           </p>
         </div>
       </div>

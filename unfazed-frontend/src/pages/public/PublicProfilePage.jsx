@@ -138,10 +138,11 @@ const PublicProfilePage = () => {
       });
 
       const session = res.data.data.session;
+      const client = res.data.data.client;
       // Close modal and navigate to confirmation screen
       setBookingSlot(null);
       navigate(`/booking/confirmed/${session._id}`, {
-        state: { session, therapist },
+        state: { session, therapist, client },
       });
     } catch (err) {
       const status = err.response?.status;
