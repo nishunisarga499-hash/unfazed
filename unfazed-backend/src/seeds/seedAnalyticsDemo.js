@@ -9,13 +9,20 @@ const User = require('../models/User');
  * Seeds realistic multi-month session history and captured payments for analytics demonstration.
  * Target therapist: Dr. Nidhara / vasu@gmail.com (or first therapist in DB).
  */
-const seedAnalyticsDemoData = async (targetEmail = 'vasu@gmail.com') => {
+const seedAnalyticsDemoData = async (target = 'vasu@gmail.com') => {
   try {
     let therapist;
-    if (targetEmail) {
-      therapist = await Therapist.findOne({ email: targetEmail.toLowerCase().trim() });
+    if (target && target._id) {
+      therapist = target;
+    } else if (target && typeof target === 'string') {
+      if (mongoose.Types.ObjectId.isValid(target)) {
+        therapist = await Therapist.findById(target);
+      }
       if (!therapist) {
-        const therapistUser = await User.findOne({ email: targetEmail.toLowerCase().trim() });
+        therapist = await Therapist.findOne({ email: target.toLowerCase().trim() });
+      }
+      if (!therapist) {
+        const therapistUser = await User.findOne({ email: target.toLowerCase().trim() });
         if (therapistUser) {
           therapist = await Therapist.findOne({ user: therapistUser._id });
         }

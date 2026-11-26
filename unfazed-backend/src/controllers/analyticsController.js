@@ -89,7 +89,7 @@ const getAnalyticsOverview = asyncHandler(async (req, res) => {
   for (const item of sessionStatsAgg) {
     totalSessions += item.count;
     if (item._id === 'completed') completedSessions += item.count;
-    if (item._id === 'cancelled' || item._id === 'no_show') cancelledSessions += item.count;
+    if (item._id === 'cancelled' || item._id === 'no-show' || item._id === 'no_show') cancelledSessions += item.count;
     if (item._id === 'confirmed') confirmedSessions += item.count;
   }
 
@@ -225,7 +225,7 @@ const getSessionsBreakdown = asyncHandler(async (req, res) => {
 
   const formattedBreakdown = breakdown.map((item) => {
     totalSessions += item.count;
-    if (item._id === 'cancelled' || item._id === 'no_show') {
+    if (item._id === 'cancelled' || item._id === 'no-show' || item._id === 'no_show') {
       cancelledCount += item.count;
     }
     return {
@@ -255,7 +255,7 @@ const getSessionsBreakdown = asyncHandler(async (req, res) => {
 const seedDemoAnalytics = asyncHandler(async (req, res) => {
   const { seedAnalyticsDemoData } = require('../seeds/seedAnalyticsDemo');
   const user = req.user;
-  const result = await seedAnalyticsDemoData(user.email);
+  const result = await seedAnalyticsDemoData(user);
   return sendSuccess(res, {
     message: 'Realistic analytics demo data seeded successfully',
     data: result,

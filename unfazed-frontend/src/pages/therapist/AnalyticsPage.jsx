@@ -83,12 +83,17 @@ const AnalyticsPage = () => {
   const handleSeedDemo = async () => {
     try {
       setSeeding(true);
+      setError('');
       setSeedNotice('');
       const res = await seedAnalyticsDemoAPI();
       setSeedNotice(res.message || 'Demo analytics data seeded successfully!');
       await loadData();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to seed demo data');
+      const errorMsg =
+        err.response?.data?.errors?.length
+          ? `${err.response.data.message}: ${err.response.data.errors.join(', ')}`
+          : err.response?.data?.message || 'Failed to seed demo data';
+      setError(errorMsg);
     } finally {
       setSeeding(false);
     }
