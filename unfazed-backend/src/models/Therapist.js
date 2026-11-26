@@ -107,8 +107,21 @@ const therapistSchema = new mongoose.Schema(
     },
     subscriptionTier: {
       type: String,
-      enum: ['free', 'starter', 'pro'],
+      enum: ['free', 'starter', 'pro', 'premium'],
       default: 'free',
+    },
+    subscriptionStatus: {
+      type: String,
+      enum: ['active', 'past_due', 'cancelled', 'trialing'],
+      default: 'active',
+    },
+    subscriptionStartedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    subscriptionExpiresAt: {
+      type: Date,
+      default: null,
     },
     isActive: {
       type: Boolean,

@@ -4,6 +4,7 @@ const Session = require('../models/Session');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 const { TEMPLATES, canAccessTemplate } = require('../utils/noteTemplates');
+const { canAccess } = require('../services/entitlementService');
 
 /**
  * Helper to resolve all Client CRM IDs belonging to a client user.
@@ -83,12 +84,16 @@ const createNote = asyncHandler(async (req, res) => {
     }
   }
 
-  // Check template accessibility (Module 7 tier compatibility)
-  const therapistTier = req.user.subscriptionTier || 'standard';
-  if (!canAccessTemplate(therapistTier, templateType)) {
+  // Centralized entitlement check (Module 7)
+  const templateDecision = await canAccess(req.user._id, 'notes:template', { templateType });
+  if (!templateDecision.allowed) {
     return sendError(res, {
       statusCode: 403,
-      message: `Template '${templateType}' is not available on your current subscription tier`,
+      message: templateDecision.reason,
+      data: {
+        upgradeRequired: true,
+        upgradeSuggestion: templateDecision.upgradeSuggestion,
+      },
     });
   }
 
@@ -439,12 +444,18 @@ const toggleLockNote = asyncHandler(async (req, res) => {
  * Retrieves available clinical documentation templates with tier metadata.
  */
 const getTemplates = asyncHandler(async (req, res) => {
-  const userTier = req.user.subscriptionTier || 'standard';
+  const userTier = req.user.subscriptionTier || 'free';
 
-  const templateList = Object.values(TEMPLATES).map((tmpl) => ({
-    ...tmpl,
-    isAccessible: canAccessTemplate(userTier, tmpl.id),
-  }));
+  const templateList = await Promise.all(
+    Object.values(TEMPLATES).map(async (tmpl) => {
+      const decision = await canAccess(req.user._id, 'notes:template', { templateType: tmpl.id });
+      return {
+        ...tmpl,
+        isAccessible: decision.allowed,
+        upgradeSuggestion: decision.upgradeSuggestion || null,
+      };
+    })
+  );
 
   return sendSuccess(res, {
     message: 'Templates retrieved successfully',

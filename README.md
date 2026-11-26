@@ -422,6 +422,51 @@ Clinical mental health documentation requires the highest security guarantees. U
 
 ---
 
+## 💬 Module 6: Communication and Real-Time Notifications
+
+- **Real-time Therapist-Client Chat**: Socket.io authenticated chat with JWT token validation, room-per-conversation security, message history pagination, and unread counters.
+- **Multi-channel Notifications**: Unified notification service supporting in-app alerts, email dispatch via Nodemailer, and WhatsApp notification stubs.
+- **Automated Scheduling Hooks**: 24-hour appointment reminder cron jobs, booking confirmations, cancellations, and post-session follow-ups.
+
+---
+
+## 🌟 Module 7: Subscription Tiers, Entitlements and Practice Analytics
+
+Module 7 introduces multi-tier SaaS monetization (`free`, `pro`, `premium`), centralized subscription entitlement enforcement (`canAccess`), active client limits, note template restrictions, and real-time MongoDB Aggregation-powered financial and attendance analytics.
+
+### Key Architecture: Centralized Entitlement Engine
+ALL feature-access decisions across the Unfazed platform are strictly evaluated through ONE centralized engine and nowhere else:
+```javascript
+async function canAccess(therapistId, featureKey, context = {}) {
+  // 1. Find therapist subscription
+  // 2. Load subscription tier configuration from DB
+  // 3. Check requested feature and limits
+  // 4. Return access decision (allowed, reason, currentUsage, limit, upgradeSuggestion)
+}
+```
+
+Implemented in `src/services/entitlementService.js`, this function:
+1. Resolves therapist subscription status and tier (`free`, `pro`, `premium`).
+2. Loads tier configuration dynamically from MongoDB `SubscriptionTierConfig` (never hardcoded).
+3. Verifies feature-specific rules and usage limits (e.g. active clients count, allowed note templates, analytics level).
+4. Returns a uniform access decision envelope: `{ allowed: boolean, reason?: string, currentUsage?: number, limit?: number, upgradeSuggestion?: object }`.
+
+### Express Middleware: `requireFeature(featureKey, getContextFn)`
+Attached to restricted endpoints:
+- **Client Creation Limit (`clients:create`)**: Blocks therapists on Free tier from exceeding 3 active clients with 403 Forbidden and upgrade suggestion.
+- **Note Template Gating (`notes:template`)**: Free tier is limited to General/Blank notes. SOAP and DAP clinical templates require Pro or Premium.
+- **Analytics Gating (`analytics:revenue`, `analytics:noshow`)**: Monthly revenue trend graphs and no-show rate breakdowns require Pro or Premium.
+
+### Practice Analytics Dashboard (Recharts + MongoDB Aggregations)
+Accessible at `/analytics`:
+- **Real-Time Stat Cards**: Total Revenue, Current Month Revenue, Active Clients with visual tier progress bar, and No-Show Rate.
+- **Monthly Revenue Trend Area Chart**: Powered by MongoDB `$match` -> `$group` by `$year` and `$month` on captured payments.
+- **Session Attendance Breakdown**: Aggregation pipeline categorizing completed, confirmed, cancelled, and no-show sessions.
+- **Inline Upgrade Prompts**: When therapists on lower tiers attempt to access restricted templates or charts, clean contextual banners explain the limitation with direct upgrade CTAs.
+- **Subscription Management Page**: Available at `/subscription`, rendering plan comparison cards loaded dynamically from DB, monthly/yearly billing toggles, and simulated one-click plan switches.
+
+---
+
 ## 📮 API Documentation
 
 Import `unfazed-backend/postman/Unfazed_API.postman_collection.json` into Postman.

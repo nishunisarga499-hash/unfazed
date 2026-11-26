@@ -39,6 +39,7 @@ const NoteModal = ({
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
 
   // Sync state if initialNote or preselected props change
   useEffect(() => {
@@ -64,6 +65,7 @@ const NoteModal = ({
       setEditorJson(null);
     }
     setError(null);
+    setUpgradeRequired(false);
   }, [initialNote, preselectedClientId, preselectedSessionId, isOpen, clients]);
 
   // Load client sessions when clientId changes
@@ -134,6 +136,12 @@ const NoteModal = ({
       onSuccess();
       onClose();
     } catch (err) {
+      const isUpgrade = Boolean(
+        err.response?.data?.upgradeRequired ||
+        err.response?.data?.data?.upgradeRequired ||
+        err.response?.data?.message?.includes('subscription tier')
+      );
+      setUpgradeRequired(isUpgrade);
       setError(
         err.response?.data?.message || 'Failed to save clinical note. Please try again.'
       );
@@ -172,8 +180,18 @@ const NoteModal = ({
         {/* Modal Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
           {error && (
-            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
-              ⚠️ {error}
+            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm">
+              <div className="flex items-center gap-2">
+                <span>⚠️ {error}</span>
+              </div>
+              {upgradeRequired && (
+                <a
+                  href="/subscription"
+                  className="px-3 py-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-lg text-xs font-semibold whitespace-nowrap shadow-sm text-center"
+                >
+                  Upgrade to Pro →
+                </a>
+              )}
             </div>
           )}
 

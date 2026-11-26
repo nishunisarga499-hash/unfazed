@@ -15,6 +15,8 @@ const ClientsPage            = lazy(() => import('../pages/therapist/ClientsPage
 const ClientDetailPage       = lazy(() => import('../pages/therapist/ClientDetailPage'));
 const PaymentsPage           = lazy(() => import('../pages/therapist/PaymentsPage'));
 const NotesPage              = lazy(() => import('../pages/therapist/NotesPage'));
+const AnalyticsPage          = lazy(() => import('../pages/therapist/AnalyticsPage'));
+const SubscriptionPlansPage  = lazy(() => import('../pages/therapist/SubscriptionPlansPage'));
 const SharedNotesPage        = lazy(() => import('../pages/client/SharedNotesPage'));
 const ChatPage               = lazy(() => import('../pages/chat/ChatPage'));
 const IntakePage             = lazy(() => import('../pages/intake/IntakePage'));
@@ -80,6 +82,9 @@ const AppRoutes = () => (
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/availability" element={<AvailabilityPage />} />
         <Route path="/payments" element={<PaymentsPage />} />
+        <Route path="/analytics" element={<AnalyticsPage />} />
+        <Route path="/subscription" element={<SubscriptionPlansPage />} />
+        <Route path="/subscriptions" element={<SubscriptionPlansPage />} />
         <Route path="/profile" element={<EditProfilePage />} />
         <Route path="/profile/edit" element={<EditProfilePage />} />
       </Route>

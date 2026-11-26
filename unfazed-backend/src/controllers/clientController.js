@@ -4,6 +4,7 @@ const Therapist = require('../models/Therapist');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 const crypto = require('crypto');
+const { canAccess } = require('../services/entitlementService');
 
 // Standard digital informed consent text version 1.0
 const CONSENT_TEXT_V1 = `
@@ -336,7 +337,58 @@ const submitIntakeAndConsent = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * POST /api/clients
+ * Manually adds a new client profile under the authenticated therapist.
+ * Gated by activeClientLimit entitlement.
+ */
+const createClient = asyncHandler(async (req, res) => {
+  const { name, email, phone, notes } = req.body;
+
+  if (!name || !email || !phone) {
+    return sendError(res, { statusCode: 422, message: 'Name, email, and phone are required' });
+  }
+
+  // Centralized Entitlement Check
+  const access = await canAccess(req.user._id, 'clients:create');
+  if (!access.allowed) {
+    return sendError(res, {
+      statusCode: 403,
+      message: access.reason || 'Client limit reached for your subscription tier.',
+      upgradeRequired: true,
+      entitlement: access,
+    });
+  }
+
+  const existing = await Client.findOne({ therapist: req.user._id, email: email.toLowerCase().trim() });
+  if (existing) {
+    return sendError(res, { statusCode: 409, message: 'A client with this email already exists in your practice.' });
+  }
+
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+  const client = await Client.create({
+    therapist: req.user._id,
+    name: name.trim(),
+    email: email.toLowerCase().trim(),
+    phone: phone.trim(),
+    notes: notes || '',
+    status: 'active',
+    intakeStatus: 'pending',
+    intakeToken: token,
+    intakeTokenExpiresAt: tokenExpiry,
+  });
+
+  return sendSuccess(res, {
+    statusCode: 201,
+    message: 'Client profile created successfully',
+    data: { client },
+  });
+});
+
 module.exports = {
+  createClient,
   listClients,
   getClientById,
   updateClient,
