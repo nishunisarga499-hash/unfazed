@@ -15,6 +15,7 @@ const {
   notifyBookingCancelled,
   notifySessionCompleted,
 } = require('../services/notificationService');
+const { canAccess } = require('../services/entitlementService');
 
 /**
  * GET /api/scheduling/availability
@@ -299,6 +300,16 @@ const bookSlot = asyncHandler(async (req, res) => {
   const tokenExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days valid
 
   if (!clientRecord) {
+    const clientAccess = await canAccess(therapist._id, 'clients:create');
+    if (!clientAccess.allowed) {
+      return sendError(res, {
+        statusCode: 403,
+        message: clientAccess.reason || 'Client limit reached for this therapist’s subscription tier.',
+        upgradeRequired: true,
+        entitlement: clientAccess,
+      });
+    }
+
     clientRecord = await Client.create({
       therapist: therapist._id,
       user: clientUser ? clientUser._id : null,

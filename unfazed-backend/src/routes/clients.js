@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const {
+  createClient,
   listClients,
   getClientById,
   updateClient,
@@ -10,6 +11,7 @@ const {
   submitIntakeAndConsent,
 } = require('../controllers/clientController');
 const { protect, authorizeRoles } = require('../middleware/auth');
+const { requireFeature } = require('../middleware/entitlement');
 
 // ── Public / Tokenized Intake & Consent Routes ───────────────────────────────
 // Accessed by clients via secure link after booking or via email invite
@@ -22,6 +24,7 @@ router.use(protect);
 router.use(authorizeRoles('therapist'));
 
 router.get('/', listClients);
+router.post('/', requireFeature('clients:create'), createClient);
 router.get('/:id', getClientById);
 router.put('/:id', updateClient);
 router.patch('/:id/archive', archiveClient);

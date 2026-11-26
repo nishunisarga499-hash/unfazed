@@ -2,6 +2,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import { listClientsAPI, resendIntakeLinkAPI } from '../../api/client';
+import { getCurrentSubscriptionAPI } from '../../api/subscription';
+import UpgradePrompt from '../../components/subscriptions/UpgradePrompt';
 import Spinner from '../../components/ui/Spinner';
 import Alert from '../../components/ui/Alert';
 import { format } from 'date-fns';
@@ -23,6 +25,7 @@ const ClientsPage = () => {
 
   // Link copy feedback state
   const [copiedClientId, setCopiedClientId] = useState(null);
+  const [subData, setSubData] = useState(null);
 
   const fetchClients = useCallback(async () => {
     setLoading(true);
@@ -48,6 +51,9 @@ const ClientsPage = () => {
 
   useEffect(() => {
     fetchClients();
+    getCurrentSubscriptionAPI()
+      .then((res) => setSubData(res.data))
+      .catch(() => {});
   }, [fetchClients]);
 
   const handleCopyIntakeLink = async (client) => {
@@ -80,10 +86,28 @@ const ClientsPage = () => {
 
           <div className="flex items-center gap-2">
             <span className="text-xs bg-primary-50 text-primary-700 px-3 py-1.5 rounded-xl font-bold border border-primary-200">
-              👥 {meta.total} Total Clients
+              👥 {meta.total} {subData?.tierConfig?.activeClientLimit ? `/ ${subData.tierConfig.activeClientLimit >= 99999 ? '∞' : subData.tierConfig.activeClientLimit}` : ''} Active Clients
             </span>
+            <Link
+              to="/subscription"
+              className="text-xs bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-3 py-1.5 rounded-xl font-bold hover:shadow transition"
+            >
+              ⭐ {subData?.subscription?.tier ? subData.subscription.tier.toUpperCase() : 'PLAN'}
+            </Link>
           </div>
         </div>
+
+        {/* Upgrade Banner if client limit is reached or near */}
+        {subData?.tierConfig &&
+          subData.tierConfig.activeClientLimit < 99999 &&
+          meta.total >= subData.tierConfig.activeClientLimit && (
+            <UpgradePrompt
+              variant="banner"
+              title="Active Client Limit Reached"
+              message={`You have reached your limit of ${subData.tierConfig.activeClientLimit} active clients on the ${subData.tierConfig.name} plan. Upgrade to expand your practice capacity.`}
+              suggestedTier="pro"
+            />
+          )}
 
         {/* Search, Filter & Sort Controls */}
         <div className="card space-y-4">

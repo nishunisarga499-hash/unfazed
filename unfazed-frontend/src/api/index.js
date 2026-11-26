@@ -7,3 +7,5 @@ export * as paymentAPI from './payment';
 export * as noteAPI from './note';
 export * as chatAPI from './chat';
 export * as notificationAPI from './notification';
+export * as subscriptionAPI from './subscription';
+export * as analyticsAPI from './analytics';
