@@ -33,7 +33,7 @@ const TEMPLATES = {
     name: 'SOAP Note',
     description:
       'Subjective, Objective, Assessment, Plan – Gold standard format for clinical therapy documentation.',
-    minTier: 'standard', // Tier gate ready for Module 7
+    minTier: 'free', // Available to all therapists in Module 5; extensible for Module 7
     sections: [
       {
         key: 'S',
@@ -149,7 +149,7 @@ const TEMPLATES = {
     name: 'DAP Note',
     description:
       'Data, Assessment, Plan – Streamlined clinical framework synthesizing session data and therapist evaluation.',
-    minTier: 'standard', // Tier gate ready for Module 7
+    minTier: 'free', // Available to all therapists in Module 5; extensible for Module 7
     sections: [
       {
         key: 'D',
@@ -243,17 +243,23 @@ const TEMPLATES = {
  */
 const TIER_LEVELS = {
   free: 1,
+  starter: 2,
   standard: 2,
   pro: 3,
   clinic: 4,
 };
 
-const canAccessTemplate = (tier = 'standard', templateType = 'blank') => {
+const canAccessTemplate = (tier = 'free', templateType = 'blank') => {
   const template = TEMPLATES[templateType];
   if (!template) return false;
-  const userLevel = TIER_LEVELS[tier?.toLowerCase()] || TIER_LEVELS.standard;
-  const requiredLevel = TIER_LEVELS[template.minTier] || TIER_LEVELS.free;
-  return userLevel >= requiredLevel;
+  // In Module 5, all active therapists have full access to SOAP, DAP, and general templates.
+  // Module 7 can set ENFORCE_TIER_RESTRICTIONS=true to activate subscription plan gating.
+  if (process.env.ENFORCE_TIER_RESTRICTIONS === 'true') {
+    const userLevel = TIER_LEVELS[tier?.toLowerCase()] || TIER_LEVELS.free;
+    const requiredLevel = TIER_LEVELS[template.minTier] || TIER_LEVELS.free;
+    return userLevel >= requiredLevel;
+  }
+  return true;
 };
 
 module.exports = {
