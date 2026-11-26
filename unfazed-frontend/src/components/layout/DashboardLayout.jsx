@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import NotificationBell from '../notifications/NotificationBell';
 import clsx from 'clsx';
 
 const therapistNav = [
   { label: 'Dashboard', href: '/dashboard', icon: '📊' },
+  { label: 'Messages', href: '/chat', icon: '💬' },
   { label: 'Clients', href: '/clients', icon: '👥' },
   { label: 'Clinical Notes', href: '/notes', icon: '📝' },
   { label: 'Calendar', href: '/calendar', icon: '🗓️' },
@@ -15,6 +17,7 @@ const therapistNav = [
 
 const clientNav = [
   { label: 'Dashboard', href: '/dashboard', icon: '📊' },
+  { label: 'Messages', href: '/chat', icon: '💬' },
   { label: 'Shared Notes', href: '/my-notes', icon: '📝' },
   { label: 'Find Therapist', href: '/therapists', icon: '🔍' },
 ];
@@ -40,20 +43,23 @@ const DashboardLayout = ({ children }) => {
           <span className="text-xl">🧠</span>
           <span className="font-bold text-primary-600">Unfazed</span>
         </Link>
-        <button
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="rounded-lg p-2 text-gray-600 hover:bg-gray-100"
-          aria-label="Toggle menu"
-        >
-          <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d={mobileOpen ? 'M6 18L18 6M6 6l12 12' : 'M4 6h16M4 12h16M4 18h16'}
-            />
-          </svg>
-        </button>
+        <div className="flex items-center gap-2">
+          <NotificationBell />
+          <button
+            onClick={() => setMobileOpen(!mobileOpen)}
+            className="rounded-lg p-2 text-gray-600 hover:bg-gray-100"
+            aria-label="Toggle menu"
+          >
+            <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d={mobileOpen ? 'M6 18L18 6M6 6l12 12' : 'M4 6h16M4 12h16M4 18h16'}
+              />
+            </svg>
+          </button>
+        </div>
       </header>
 
       {/* Mobile Drawer */}
@@ -92,9 +98,12 @@ const DashboardLayout = ({ children }) => {
 
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 flex-shrink-0 border-r border-gray-200 bg-white md:flex md:flex-col">
-        <div className="flex items-center gap-2 border-b border-gray-200 px-6 py-4">
-          <span className="text-xl">🧠</span>
-          <span className="font-bold text-primary-600 text-lg">Unfazed</span>
+        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xl">🧠</span>
+            <span className="font-bold text-primary-600 text-lg">Unfazed</span>
+          </div>
+          <NotificationBell />
         </div>
 
         <nav className="flex-1 space-y-1.5 px-3 py-4">

@@ -340,6 +340,37 @@ To test Razorpay webhooks locally with live Razorpay Test events:
 
 ---
 
+### 💬 Module 6 Architecture: Communication & Notifications
+
+1. **Real-Time Therapist–Client Chat via Socket.io (`src/sockets/index.js`)**:
+   - **Handshake JWT Authentication**: Sockets authenticate during connection handshake via `socket.handshake.auth.token`. Invalid or expired tokens are rejected before socket establishment.
+   - **Conversation Room Isolation & Authorization**: Socket rooms follow `conversation:<conversationId>`. To prevent conversation eavesdropping, `verifyConversationAccess()` guarantees only the therapist and client belonging to a conversation can join or emit to the room.
+   - **Typing Indicators**: `typing_start` and `typing_stop` socket events broadcast real-time feedback with automated timeout cancellation.
+   - **Read Receipts**: `mark_read` socket event marks unread messages as read in MongoDB, sets `readAt`, resets unread counters, and emits `messages_read` to the sender.
+   - **REST API Fallback**: Full message history and fallback sending supported via `/api/chat/conversations/:id/messages`.
+
+2. **Multi-Channel Notification Dispatcher (`src/services/notificationService.js`)**:
+   - **In-App Channel**: Persists structured notifications in MongoDB (`Notification` model) and broadcasts live `notification:new` events to user-specific socket rooms (`user:<userId>`).
+   - **Email Channel (Nodemailer)**: Sends formatted HTML and text emails. Configured via SMTP environment variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`) with fallback development logging.
+   - **WhatsApp Channel (STUB)**: Extensible notification channel interface that logs and queues formatted WhatsApp templates (`booking_confirmation`, `booking_cancellation`, `reminder_24h`, `session_followup`). Designed so live providers (Twilio, Meta WhatsApp Cloud API, Gupshup) can be plugged in without changing business logic.
+
+3. **Automated 24-Hour Appointment Reminders (`src/services/reminderCron.js`)**:
+   - Scheduled hourly cron discovers upcoming sessions occurring in 23–25 hours.
+   - Multi-channel reminders dispatched to client via Email and WhatsApp stub.
+   - **Duplicate Send Prevention**: Marks `reminderSent: true` and `reminderSentAt` on the `Session` document upon dispatch, preventing duplicate reminders across cron runs.
+
+4. **Lifecycle Notification Triggers**:
+   - **Booking Confirmed**: Triggered on slot booking and advance payment verification. Dispatches confirmation email, WhatsApp stub, and in-app alert.
+   - **Booking Cancelled**: Triggered when a session is cancelled by either party with cancellation reason.
+   - **Session Completed**: Triggered when therapist marks a session completed (`PATCH /api/scheduling/sessions/:id/complete`), prompting the client to review shared session notes and takeaways.
+
+5. **Frontend Communication & Notification UI**:
+   - **`NotificationBell.jsx`**: Header bell icon with real-time animated unread count badge, dropdown notification list, mark single/all as read, and live socket listeners.
+   - **`ChatPage.jsx`**: Responsive two-column chat dashboard with conversation search, participant avatars, unread message badges, and URL routing (`/chat`, `/chat?clientId=...`).
+   - **`ChatWindow.jsx` & `MessageBubble.jsx`**: Message bubble feed with auto-scroll, real-time typing indicators, sender vs recipient styling, timestamps, and read receipt checkmarks (`✓` delivered, `✓✓` read).
+
+---
+
 ## 🔒 Security Architecture & Zero-Leakage Policy
 
 Clinical mental health documentation requires the highest security guarantees. Unfazed implements a strict defense-in-depth security model:

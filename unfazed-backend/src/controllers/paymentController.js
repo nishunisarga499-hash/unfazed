@@ -8,6 +8,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 const paymentService = require('../services/paymentService');
 const { generateInvoicePDF, formatInvoiceNumber } = require('../services/invoiceService');
+const { notifyBookingConfirmed } = require('../services/notificationService');
 
 /**
  * POST /api/payments/create-order
@@ -231,12 +232,18 @@ const verifyPayment = asyncHandler(async (req, res) => {
 
   // 1. Advance Payment for Session
   if (payment.paymentType === 'session_fee' && payment.session) {
-    await Session.findByIdAndUpdate(payment.session, {
+    const updatedSession = await Session.findByIdAndUpdate(payment.session, {
       $set: {
         paymentStatus: 'paid',
         status: 'confirmed',
       },
     });
+
+    if (updatedSession) {
+      notifyBookingConfirmed(updatedSession).catch((err) =>
+        console.error('Notification error on payment confirmation:', err.message)
+      );
+    }
   }
 
   // 2. Package Purchase (3, 6, 12 sessions)

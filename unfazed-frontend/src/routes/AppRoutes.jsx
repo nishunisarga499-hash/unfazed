@@ -16,6 +16,7 @@ const ClientDetailPage       = lazy(() => import('../pages/therapist/ClientDetai
 const PaymentsPage           = lazy(() => import('../pages/therapist/PaymentsPage'));
 const NotesPage              = lazy(() => import('../pages/therapist/NotesPage'));
 const SharedNotesPage        = lazy(() => import('../pages/client/SharedNotesPage'));
+const ChatPage               = lazy(() => import('../pages/chat/ChatPage'));
 const IntakePage             = lazy(() => import('../pages/intake/IntakePage'));
 const BookingConfirmationPage = lazy(() => import('../pages/booking/BookingConfirmationPage'));
 const PublicProfilePage      = lazy(() => import('../pages/public/PublicProfilePage'));
@@ -67,6 +68,7 @@ const AppRoutes = () => (
       {/* Authenticated Dashboard */}
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/chat" element={<ChatPage />} />
         <Route path="/my-notes" element={<SharedNotesPage />} />
       </Route>
 

@@ -10,6 +10,7 @@ const {
   getSessionById,
   rescheduleSession,
   cancelSession,
+  completeSession,
   joinWaitlist,
   getWaitlist,
 } = require('../controllers/schedulingController');
@@ -34,6 +35,7 @@ router.delete('/blocked-dates/:id', removeBlockedDate);
 
 router.get('/sessions', listSessions);
 router.patch('/sessions/:id/reschedule', rescheduleSession);
+router.patch('/sessions/:id/complete', completeSession);
 router.get('/waitlist', getWaitlist);
 
 module.exports = router;

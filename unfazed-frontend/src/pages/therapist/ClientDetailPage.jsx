@@ -220,6 +220,13 @@ const ClientDetailPage = () => {
 
             {/* Top Quick Actions */}
             <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to={`/chat?clientId=${client._id}`}
+                className="btn-secondary text-xs flex items-center gap-1.5 border-primary-200 text-primary-700 hover:bg-primary-50"
+              >
+                <span>💬</span>
+                <span>Message</span>
+              </Link>
               {!isIntakeDone && (
                 <button
                   onClick={handleResendIntake}
