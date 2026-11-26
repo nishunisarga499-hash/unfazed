@@ -235,7 +235,12 @@ const PublicProfilePage = () => {
           '⚠️ This slot was just booked by another client! Please choose another time or join the waitlist.'
         );
       } else {
-        setBookingError(msg || 'Failed to complete booking. Please try again.');
+        const errorList = err.response?.data?.errors;
+        if (Array.isArray(errorList) && errorList.length > 0) {
+          setBookingError(errorList.join(', '));
+        } else {
+          setBookingError(msg || 'Failed to complete booking. Please try again.');
+        }
       }
       // Re-fetch slots to reflect latest availability
       fetchSlots();

@@ -59,9 +59,9 @@ const sessionSchema = new mongoose.Schema(
         default: 'Individual Consultation',
       },
       duration: {
-        type: Number, // in minutes: 30, 45, 60, 90
+        type: Number, // in minutes
         required: true,
-        enum: [30, 45, 50, 60, 90],
+        min: [5, 'Duration must be at least 5 minutes'],
         default: 50,
       },
       price: {
