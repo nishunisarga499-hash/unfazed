@@ -6,6 +6,7 @@ import clsx from 'clsx';
 const therapistNav = [
   { label: 'Dashboard', href: '/dashboard', icon: '📊' },
   { label: 'Clients', href: '/clients', icon: '👥' },
+  { label: 'Clinical Notes', href: '/notes', icon: '📝' },
   { label: 'Calendar', href: '/calendar', icon: '🗓️' },
   { label: 'Availability', href: '/availability', icon: '⏰' },
   { label: 'Payments', href: '/payments', icon: '💳' },
@@ -14,6 +15,7 @@ const therapistNav = [
 
 const clientNav = [
   { label: 'Dashboard', href: '/dashboard', icon: '📊' },
+  { label: 'Shared Notes', href: '/my-notes', icon: '📝' },
   { label: 'Find Therapist', href: '/therapists', icon: '🔍' },
 ];
 

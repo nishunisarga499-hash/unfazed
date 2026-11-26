@@ -305,6 +305,92 @@ To test Razorpay webhooks locally with live Razorpay Test events:
 
 ---
 
+### 📝 Module 5 Architecture: Clinical Documentation & Notes
+
+1. **TipTap Rich Text Editor Integration (`NoteEditor.jsx`)**:
+   - Embedded TipTap rich-text editor (`@tiptap/react`, `@tiptap/starter-kit`).
+   - Full clinical formatting toolbar: Bold, Italic, Strikethrough, Heading 2 & 3, Bullet & Ordered Lists, Blockquotes, Horizontal Rules, Undo/Redo, and Clear Formatting.
+   - Dual data storage: TipTap JSON document structure (`content`) for lossless WYSIWYG editing, and rendered HTML (`htmlContent`) for fast search and display.
+
+2. **Clinical Note Templates (SOAP & DAP) (`noteTemplates.js`)**:
+   - **SOAP Note (Subjective, Objective, Assessment, Plan)**:
+     - **S**: Client's reported symptoms, emotional status, chief complaints, and updates since last session.
+     - **O**: Objective observations by therapist (affect, appearance, behavior, speech, orientation).
+     - **A**: Clinical formulation, diagnostic review, progress toward treatment goals, and risk assessment.
+     - **P**: Therapeutic interventions applied, homework assigned, safety plan, and next session schedule.
+   - **DAP Note (Data, Assessment, Plan)**:
+     - **D**: Synthesis of subjective report and objective observations; themes discussed.
+     - **A**: Clinical evaluation of client insight, resistance, coping efficacy, and therapeutic alliance.
+     - **P**: Action items, care coordination, homework, and follow-up timeline.
+   - **General / Free-Form Note**: Flexible format for check-ins and unstructured observations.
+   - **Module 7 Tier Readiness**: Templates include metadata (`minTier`, `canAccessTemplate()`) so Module 7 can gate advanced clinical templates by subscription tier.
+
+3. **Visibility Controls (Private vs. Shared)**:
+   - **🔒 Private Notes**: Accessible exclusively by the authenticated therapist. Completely hidden and unqueryable by clients.
+   - **🌐 Shared Notes**: Made accessible to the client in their portal. Designed for collaborative session takeaways, grounding exercises, homework, and psychoeducation.
+
+4. **Note Versioning & Finalization Lock**:
+   - **Locking (`isLocked`, `lockedAt`)**: Prevents accidental edits or deletion once clinical documentation is completed.
+   - **Version History (`history`, `version`)**: Automatically archives previous revisions and timestamps when content is updated.
+
+5. **Therapist Clinical Hub & Client Workspace**:
+   - **`NotesPage.jsx`**: Dedicated documentation dashboard with metrics, search, client filtering, visibility filtering, and template filtering.
+   - **`ClientDetailPage.jsx` (Tab 4)**: Embedded clinical documentation tab showing full history of notes for that specific client with one-click creation.
+   - **`SharedNotesPage.jsx`**: Client-facing portal (`/my-notes`) displaying only therapist-shared takeaways with rich formatting.
+
+---
+
+## 🔒 Security Architecture & Zero-Leakage Policy
+
+Clinical mental health documentation requires the highest security guarantees. Unfazed implements a strict defense-in-depth security model:
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                     INCOMING CLIENT API REQUEST                        │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │
+┌───────────────────────────────────▼────────────────────────────────────┐
+│ LAYER 1: JWT AUTHENTICATION (`protect` middleware)                     │
+│ - Validates Bearer token signature and expiration                      │
+│ - Resolves user identity from MongoDB and attaches `req.user`          │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │
+┌───────────────────────────────────▼────────────────────────────────────┐
+│ LAYER 2: ROLE-BASED MUTATION SHIELD (`requireTherapistForNotes`)       │
+│ - POST, PUT, PATCH, DELETE operations immediately blocked for clients   │
+│ - Returns `403 Forbidden` if requester is not a licensed therapist     │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │
+┌───────────────────────────────────▼────────────────────────────────────┐
+│ LAYER 3: MANDATORY QUERY SANITIZATION (`sanitizeClientNoteQuery`)       │
+│ - Overrides any client-supplied `visibility` parameter                 │
+│ - Forces query parameters strictly to `visibility = 'shared'`          │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │
+┌───────────────────────────────────▼────────────────────────────────────┐
+│ LAYER 4: DATABASE-LEVEL QUERY FILTERING (`noteController.js`)          │
+│ - Client queries unconditionally enforce:                              │
+│   `{ client: { $in: clientRecordIds }, visibility: 'shared' }`         │
+│ - Private notes are mathematically impossible to be fetched or listed  │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │
+┌───────────────────────────────────▼────────────────────────────────────┐
+│ LAYER 5: ZERO INFORMATION LEAKAGE ON LOOKUPS (`GET /api/notes/:id`)    │
+│ - If a client requests a private note ID, server returns `404`         │
+│ - No disclosure of note existence or "Note is private" errors          │
+│ - Identical response for non-existent and private notes                │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+### Security Principles Enforced:
+1. **Zero Information Leakage**: Private clinical notes must NEVER be disclosed in error messages, HTTP status codes (no 403 on lookup that would confirm note existence), populated/joined objects, or list responses.
+2. **Multi-Tenant Practice Isolation**: Therapists can only query notes for clients registered in their own practice (`{ therapist: req.user._id }`). Therapist A cannot read or write Therapist B's notes.
+3. **Role-Based Operation Guard**: Clients have strictly read-only access to notes shared with them. Note creation, modification, deletion, and locking are restricted to licensed therapists.
+4. **Tamper Prevention via Finalization Locking**: Once a therapist finalizes a clinical record, the `isLocked` flag protects the note against further edits or deletion.
+5. **Synthetic Demo Data**: Only realistic dummy clinical data is utilized in unit tests and automated seeders, ensuring complete compliance with client confidentiality standards.
+
+---
+
 ## 📮 API Documentation
 
 Import `unfazed-backend/postman/Unfazed_API.postman_collection.json` into Postman.

@@ -442,6 +442,116 @@
           }
         }
       ]
+    },
+    {
+      "name": "Module 5: Clinical Notes",
+      "item": [
+        {
+          "name": "GET /api/notes/templates (SOAP, DAP, Blank)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/notes/templates"
+          }
+        },
+        {
+          "name": "POST /api/notes (Create SOAP/DAP Note)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"{{CLIENT_ID}}\",\n  \"sessionId\": \"{{SESSION_ID}}\",\n  \"title\": \"SOAP Progress Note – Session 4\",\n  \"visibility\": \"private\",\n  \"templateType\": \"soap\",\n  \"htmlContent\": \"<h2>Subjective</h2><p>Client reports reduced panic frequency.</p>\",\n  \"summary\": \"Panic reduction progress noted; ongoing CBT homework assigned.\",\n  \"tags\": [\"cbt\", \"anxiety\", \"progress\"]\n}"
+            },
+            "url": "{{BASE_URL}}/api/notes"
+          }
+        },
+        {
+          "name": "GET /api/notes (List Notes - Role Filtered)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/notes"
+          }
+        },
+        {
+          "name": "GET /api/notes/:id (Get Note by ID)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/notes/{{NOTE_ID}}"
+          }
+        },
+        {
+          "name": "PUT /api/notes/:id (Update Note)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated Progress Note\",\n  \"visibility\": \"shared\",\n  \"summary\": \"Updated summary after clinical review.\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/notes/{{NOTE_ID}}"
+          }
+        },
+        {
+          "name": "PATCH /api/notes/:id/lock (Toggle Lock)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lock\": true\n}"
+            },
+            "url": "{{BASE_URL}}/api/notes/{{NOTE_ID}}/lock"
+          }
+        },
+        {
+          "name": "DELETE /api/notes/:id (Delete Note)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/notes/{{NOTE_ID}}"
+          }
+        },
+        {
+          "name": "GET /api/notes/session/:sessionId (Session Notes)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/notes/session/{{SESSION_ID}}"
+          }
+        },
+        {
+          "name": "GET /api/notes/client/:clientId (Client Notes)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/notes/client/{{CLIENT_ID}}"
+          }
+        }
+      ]
     }
   ]
 }

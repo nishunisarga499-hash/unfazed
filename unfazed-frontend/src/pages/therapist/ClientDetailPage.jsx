@@ -8,6 +8,8 @@ import {
   resendIntakeLinkAPI,
 } from '../../api/client';
 import { paymentAPI } from '../../api';
+import { getNotesByClientAPI } from '../../api/note';
+import NoteModal from '../../components/notes/NoteModal';
 import Spinner from '../../components/ui/Spinner';
 import Alert from '../../components/ui/Alert';
 import { format } from 'date-fns';
@@ -40,6 +42,25 @@ const ClientDetailPage = () => {
   const [clientPayments, setClientPayments] = useState([]);
   const [clientPackages, setClientPackages] = useState([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
+
+  // Clinical Session Notes (Module 5)
+  const [clientClinicalNotes, setClientClinicalNotes] = useState([]);
+  const [loadingClinicalNotes, setLoadingClinicalNotes] = useState(false);
+  const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
+  const [selectedNoteForEdit, setSelectedNoteForEdit] = useState(null);
+
+  const fetchClinicalNotes = useCallback(async () => {
+    if (!id) return;
+    setLoadingClinicalNotes(true);
+    try {
+      const res = await getNotesByClientAPI(id);
+      setClientClinicalNotes(res.data?.data?.notes || []);
+    } catch {
+      setClientClinicalNotes([]);
+    } finally {
+      setLoadingClinicalNotes(false);
+    }
+  }, [id]);
 
   const fetchPaymentsData = useCallback(async () => {
     if (!id) return;
@@ -78,8 +99,9 @@ const ClientDetailPage = () => {
     if (id) {
       fetchClientData();
       fetchPaymentsData();
+      fetchClinicalNotes();
     }
-  }, [id, fetchClientData, fetchPaymentsData]);
+  }, [id, fetchClientData, fetchPaymentsData, fetchClinicalNotes]);
 
   const handleSaveNotes = async () => {
     setSavingNotes(true);
@@ -612,41 +634,153 @@ const ClientDetailPage = () => {
           </div>
         )}
 
-        {/* TAB 4: THERAPIST PRIVATE NOTES */}
+        {/* TAB 4: THERAPIST CLINICAL DOCUMENTATION (Module 5) */}
         {activeTab === 'notes' && (
-          <div className="card space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-gray-900">Therapist Clinical Notes</h3>
-                <p className="text-xs text-gray-400">
-                  Private notes only visible to you. Never visible to the client.
-                </p>
+          <div className="space-y-6">
+            {/* Header with CTA */}
+            <div className="card p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">Clinical Session Documentation</h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Structured SOAP, DAP, and session progress notes for {client.name}.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setSelectedNoteForEdit(null);
+                    setIsNoteModalOpen(true);
+                  }}
+                  className="btn-primary text-xs flex items-center gap-1.5 self-start sm:self-auto px-3.5 py-2"
+                >
+                  <span>➕</span>
+                  <span>New Clinical Note</span>
+                </button>
               </div>
-              {notesFeedback && (
-                <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded-lg">
-                  {notesFeedback}
-                </span>
+
+              {/* List of Clinical Notes */}
+              {loadingClinicalNotes ? (
+                <div className="flex py-10 items-center justify-center">
+                  <Spinner size="md" />
+                </div>
+              ) : clientClinicalNotes.length === 0 ? (
+                <div className="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                  <span className="text-2xl">📝</span>
+                  <p className="text-xs font-semibold text-gray-700 mt-1">No Clinical Notes Recorded Yet</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    Click "New Clinical Note" above to write a SOAP, DAP, or free-form session note.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {clientClinicalNotes.map((note) => (
+                    <div
+                      key={note._id}
+                      onClick={() => {
+                        setSelectedNoteForEdit(note);
+                        setIsNoteModalOpen(true);
+                      }}
+                      className="p-4 rounded-xl border border-gray-200 hover:border-primary-300 hover:shadow-sm bg-white cursor-pointer transition-all space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base">
+                            {note.templateType === 'soap' ? '🩺' : note.templateType === 'dap' ? '📋' : '📝'}
+                          </span>
+                          <span className="text-sm font-bold text-gray-900">{note.title}</span>
+                          {note.isLocked && (
+                            <span className="text-[11px] text-emerald-600 font-medium">🛡️ Locked</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">
+                            {note.templateType.toUpperCase()}
+                          </span>
+                          {note.visibility === 'private' ? (
+                            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                              🔒 Private
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
+                              🌐 Shared
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {note.summary && (
+                        <p className="text-xs text-gray-600 italic bg-gray-50 p-2 rounded border border-gray-100">
+                          “{note.summary}”
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-between text-[11px] text-gray-400 pt-1">
+                        <span>
+                          {new Date(note.createdAt).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                        <span className="text-primary-600 font-medium hover:underline">
+                          Open in Editor →
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 
-            <textarea
-              rows={6}
-              placeholder="Record internal clinical observations, treatment plans, or administrative follow-ups here..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="input-field text-xs font-mono"
-            />
+            {/* Quick Internal Scratchpad */}
+            <div className="card p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider">
+                    Quick CRM Scratchpad
+                  </h4>
+                  <p className="text-[11px] text-gray-400">
+                    Informal therapist notes for this client record (never shared with client).
+                  </p>
+                </div>
+                {notesFeedback && (
+                  <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded-lg">
+                    {notesFeedback}
+                  </span>
+                )}
+              </div>
 
-            <div className="flex justify-end pt-2">
-              <button
-                disabled={savingNotes}
-                onClick={handleSaveNotes}
-                className="btn-primary text-xs flex items-center gap-1.5"
-              >
-                {savingNotes && <Spinner size="sm" />}
-                <span>Save Notes</span>
-              </button>
+              <textarea
+                rows={4}
+                placeholder="Internal client CRM scratchpad..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="input-field text-xs font-mono"
+              />
+
+              <div className="flex justify-end pt-1">
+                <button
+                  disabled={savingNotes}
+                  onClick={handleSaveNotes}
+                  className="btn-secondary text-xs flex items-center gap-1.5"
+                >
+                  {savingNotes && <Spinner size="sm" />}
+                  <span>Save Scratchpad</span>
+                </button>
+              </div>
             </div>
+
+            {/* Note Editor Modal */}
+            <NoteModal
+              isOpen={isNoteModalOpen}
+              onClose={() => setIsNoteModalOpen(false)}
+              onSuccess={fetchClinicalNotes}
+              clients={[client]}
+              preselectedClientId={client._id}
+              initialNote={selectedNoteForEdit}
+            />
           </div>
         )}
 

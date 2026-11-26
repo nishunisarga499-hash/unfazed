@@ -14,6 +14,8 @@ const CalendarPage           = lazy(() => import('../pages/therapist/CalendarPag
 const ClientsPage            = lazy(() => import('../pages/therapist/ClientsPage'));
 const ClientDetailPage       = lazy(() => import('../pages/therapist/ClientDetailPage'));
 const PaymentsPage           = lazy(() => import('../pages/therapist/PaymentsPage'));
+const NotesPage              = lazy(() => import('../pages/therapist/NotesPage'));
+const SharedNotesPage        = lazy(() => import('../pages/client/SharedNotesPage'));
 const IntakePage             = lazy(() => import('../pages/intake/IntakePage'));
 const BookingConfirmationPage = lazy(() => import('../pages/booking/BookingConfirmationPage'));
 const PublicProfilePage      = lazy(() => import('../pages/public/PublicProfilePage'));
@@ -65,12 +67,14 @@ const AppRoutes = () => (
       {/* Authenticated Dashboard */}
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/my-notes" element={<SharedNotesPage />} />
       </Route>
 
       {/* Therapist Practice Management */}
       <Route element={<TherapistRoute />}>
         <Route path="/clients" element={<ClientsPage />} />
         <Route path="/clients/:id" element={<ClientDetailPage />} />
+        <Route path="/notes" element={<NotesPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/availability" element={<AvailabilityPage />} />
         <Route path="/payments" element={<PaymentsPage />} />
