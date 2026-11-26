@@ -2,30 +2,32 @@ import api from './axiosInstance';
 
 export const paymentAPI = {
   // Create Razorpay order for session or package
-  createOrder: (payload) => api.post('/api/payments/create-order', payload),
+  createOrder: (payload) => api.post('/payments/create-order', payload),
 
   // Verify HMAC signature and confirm payment
-  verifyPayment: (payload) => api.post('/api/payments/verify', payload),
+  verifyPayment: (payload) => api.post('/payments/verify', payload),
 
   // Redeem a session using package balance
-  redeemPackage: (payload) => api.post('/api/payments/redeem-package', payload),
+  redeemPackage: (payload) => api.post('/payments/redeem-package', payload),
 
   // Packages management
   getPackages: (slug) =>
-    api.get('/api/payments/packages', { params: slug ? { slug } : {} }),
+    api.get('/payments/packages', { params: slug ? { slug } : {} }),
 
-  createPackage: (data) => api.post('/api/payments/packages', data),
+  createPackage: (data) => api.post('/payments/packages', data),
 
   getClientPackages: (clientId) =>
-    api.get(`/api/payments/packages/client/${clientId}`),
+    api.get(`/payments/packages/client/${clientId}`),
 
   // Payment history for therapist (optional ?clientId=...)
   getHistory: (clientId) =>
-    api.get('/api/payments/history', { params: clientId ? { clientId } : {} }),
+    api.get('/payments/history', { params: clientId ? { clientId } : {} }),
 
   // Invoice direct download helper
-  getInvoiceDownloadUrl: (paymentId) =>
-    `${api.defaults.baseURL || ''}/api/payments/invoices/${paymentId}/download`,
+  getInvoiceDownloadUrl: (paymentId) => {
+    const base = (api.defaults.baseURL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
+    return `${base}/api/payments/invoices/${paymentId}/download`;
+  },
 };
 
 export default paymentAPI;

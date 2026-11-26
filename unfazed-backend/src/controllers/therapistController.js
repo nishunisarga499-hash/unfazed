@@ -120,8 +120,16 @@ const updateMyProfile = asyncHandler(async (req, res) => {
 const getPublicProfile = asyncHandler(async (req, res) => {
   const { slug } = req.params;
   const formattedSlug = slugify(slug);
+  const cleanSlug = formattedSlug.replace(/^dr-/, '');
 
-  const therapist = await Therapist.findOne({ slug: formattedSlug, isActive: true }).select(
+  const therapist = await Therapist.findOne({
+    $or: [
+      { slug: formattedSlug },
+      { slug: cleanSlug },
+      { slug: `dr-${cleanSlug}` },
+    ],
+    isActive: true,
+  }).select(
     'name slug bio specialization languages services profilePhoto city subscriptionTier createdAt'
   );
 

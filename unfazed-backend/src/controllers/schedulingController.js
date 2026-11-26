@@ -150,7 +150,17 @@ const removeBlockedDate = asyncHandler(async (req, res) => {
  */
 const getPublicSlots = asyncHandler(async (req, res) => {
   const { slug } = req.params;
-  const therapist = await Therapist.findOne({ slug: slugify(slug), isActive: true });
+  const formattedSlug = slugify(slug);
+  const cleanSlug = formattedSlug.replace(/^dr-/, '');
+
+  const therapist = await Therapist.findOne({
+    $or: [
+      { slug: formattedSlug },
+      { slug: cleanSlug },
+      { slug: `dr-${cleanSlug}` },
+    ],
+    isActive: true,
+  });
 
   if (!therapist) {
     return sendError(res, { statusCode: 404, message: 'Therapist not found' });
@@ -220,7 +230,11 @@ const bookSlot = asyncHandler(async (req, res) => {
   if (therapistId) {
     therapist = await Therapist.findById(therapistId);
   } else if (slug) {
-    therapist = await Therapist.findOne({ slug: slugify(slug) });
+    const candidate = slugify(slug);
+    const clean = candidate.replace(/^dr-/, '');
+    therapist = await Therapist.findOne({
+      $or: [{ slug: candidate }, { slug: clean }, { slug: `dr-${clean}` }],
+    });
   }
 
   if (!therapist || !therapist.isActive) {
@@ -551,7 +565,11 @@ const joinWaitlist = asyncHandler(async (req, res) => {
   if (therapistId) {
     therapist = await Therapist.findById(therapistId);
   } else if (slug) {
-    therapist = await Therapist.findOne({ slug: slugify(slug) });
+    const candidate = slugify(slug);
+    const clean = candidate.replace(/^dr-/, '');
+    therapist = await Therapist.findOne({
+      $or: [{ slug: candidate }, { slug: clean }, { slug: `dr-${clean}` }],
+    });
   }
 
   if (!therapist) {

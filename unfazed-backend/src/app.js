@@ -60,6 +60,8 @@ app.use('/api/therapist', therapistsRouter); // Alias
 app.use('/api/scheduling', schedulingRouter);
 app.use('/api/clients', clientsRouter);
 app.use('/api/payments', paymentsRouter);
+app.use('/payments', paymentsRouter); // Alias
+app.use('/api/api/payments', paymentsRouter); // Safety alias for double-prefix
 
 // ── 404 Handler ────────────────────────────────────────────────────────────
 app.use((_req, res) => {

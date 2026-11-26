@@ -7,29 +7,43 @@ import Alert from '../../components/ui/Alert';
 
 const TherapistCard = ({ profile }) => {
   const p = profile;
+  const name = p.name || p.user?.name || 'Therapist';
+  const specializations = Array.isArray(p.specialization)
+    ? p.specialization
+    : typeof p.specialization === 'string' && p.specialization
+    ? p.specialization.split(',').map((s) => s.trim())
+    : p.specialisations || [];
+
+  const startingPrice =
+    p.services && p.services.length > 0
+      ? Math.min(...p.services.map((s) => s.price || 0))
+      : p.sessionFee || 0;
+
+  const profileSlug = p.slug?.replace(/^dr-/, '') || p.slug;
+
   return (
     <div className="card hover:shadow-md transition-shadow flex flex-col justify-between">
       <div className="flex items-start gap-4">
         <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 text-xl font-bold text-primary-600">
-          {p.user?.name?.[0] || 'T'}
+          {name[0] || 'T'}
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-gray-900 truncate">{p.user?.name}</h3>
-          {p.specialisations?.length > 0 && (
+          <h3 className="font-semibold text-gray-900 truncate">{name}</h3>
+          {specializations.length > 0 && (
             <p className="text-xs text-gray-500 mt-0.5 truncate">
-              {p.specialisations.slice(0, 3).join(' · ')}
+              {specializations.slice(0, 3).join(' · ')}
             </p>
           )}
           {p.city && <p className="text-xs text-gray-400 mt-1">📍 {p.city}</p>}
-          {p.sessionFee > 0 && (
+          {startingPrice > 0 && (
             <p className="text-xs font-medium text-primary-600 mt-1">
-              ₹{p.sessionFee} / session
+              ₹{startingPrice} / session
             </p>
           )}
         </div>
       </div>
-      <Link to={`/dr-${p.slug}`} className="btn-secondary mt-4 w-full justify-center text-xs">
-        View Profile
+      <Link to={`/${profileSlug}`} className="btn-secondary mt-4 w-full justify-center text-xs">
+        View Profile & Book
       </Link>
     </div>
   );
@@ -46,7 +60,8 @@ const TherapistDirectoryPage = () => {
     setError('');
     try {
       const res = await listTherapistsAPI(q);
-      setProfiles(res.data.data.profiles || []);
+      const list = res.data.data?.therapists || res.data.data?.profiles || [];
+      setProfiles(list);
     } catch {
       setError('Failed to load therapists');
     } finally {

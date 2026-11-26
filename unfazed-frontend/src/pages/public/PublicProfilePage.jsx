@@ -59,7 +59,11 @@ const PublicProfilePage = () => {
         try {
           res = await getPublicProfileAPI(slug);
         } catch {
-          res = await getPublicProfileAPI(cleanSlug);
+          try {
+            res = await getPublicProfileAPI(`dr-${cleanSlug}`);
+          } catch {
+            res = await getPublicProfileAPI(cleanSlug);
+          }
         }
         const data = res.data.data.therapist;
         setTherapist(data);
