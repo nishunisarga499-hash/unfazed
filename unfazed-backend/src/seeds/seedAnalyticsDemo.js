@@ -11,10 +11,15 @@ const User = require('../models/User');
  */
 const seedAnalyticsDemoData = async (targetEmail = 'vasu@gmail.com') => {
   try {
-    let therapistUser = await User.findOne({ email: targetEmail.toLowerCase() });
     let therapist;
-    if (therapistUser) {
-      therapist = await Therapist.findOne({ user: therapistUser._id });
+    if (targetEmail) {
+      therapist = await Therapist.findOne({ email: targetEmail.toLowerCase().trim() });
+      if (!therapist) {
+        const therapistUser = await User.findOne({ email: targetEmail.toLowerCase().trim() });
+        if (therapistUser) {
+          therapist = await Therapist.findOne({ user: therapistUser._id });
+        }
+      }
     }
     if (!therapist) {
       therapist = await Therapist.findOne();
@@ -51,11 +56,22 @@ const seedAnalyticsDemoData = async (targetEmail = 'vasu@gmail.com') => {
       seededClients.push(client);
     }
 
-    // Clear existing dummy demo sessions for this therapist created in past months to avoid duplicate inflation
-    await Session.deleteMany({
+    // Clean up previous dummy demo sessions and payments to keep seed idempotent
+    const existingDemoSessions = await Session.find({
       therapist: therapist._id,
       'clientDetails.email': { $in: clientData.map((c) => c.email) },
-    });
+    }).select('_id');
+    const sessionIds = existingDemoSessions.map((s) => s._id);
+
+    if (sessionIds.length > 0) {
+      await Payment.deleteMany({
+        therapist: therapist._id,
+        session: { $in: sessionIds },
+      });
+      await Session.deleteMany({
+        _id: { $in: sessionIds },
+      });
+    }
 
     const monthlyDistribution = [
       { year: 2026, month: 6, completed: 5, noShow: 1, fee: 1500 },  // ₹7,500
@@ -99,17 +115,20 @@ const seedAnalyticsDemoData = async (targetEmail = 'vasu@gmail.com') => {
           isGated: false,
         });
 
-        // Create corresponding captured payment
+        // Create corresponding captured payment with valid client reference
         await Payment.create({
           therapist: therapist._id,
           session: session._id,
+          client: client._id,
           clientRecord: client._id,
           amount: dist.fee,
           currency: 'INR',
           status: 'captured',
           gateway: 'razorpay',
           razorpayPaymentId: `pay_demo_${dist.year}_${dist.month}_${i}_${Date.now().toString(36)}`,
-          paymentMethod: 'upi',
+          paymentType: 'session_fee',
+          method: 'upi',
+          paidAt: slotStart,
           createdAt: slotStart,
           updatedAt: slotStart,
         });
@@ -142,7 +161,7 @@ const seedAnalyticsDemoData = async (targetEmail = 'vasu@gmail.com') => {
           slotEnd,
           timezone: 'Asia/Kolkata',
           status: 'no-show',
-          paymentStatus: 'paid', // advance payment kept or forfeited
+          paymentStatus: 'paid',
           intakeCompleted: true,
           isGated: false,
         });
