@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import useTherapistProfile from '../../hooks/useTherapistProfile';
 import { listSessionsAPI } from '../../api/scheduling';
 import { listClientsAPI } from '../../api/client';
+import { getAnalyticsOverviewAPI } from '../../api/analytics';
 import Spinner from '../../components/ui/Spinner';
 
 const StatCard = ({ label, value, icon, subtitle }) => (
@@ -25,6 +26,7 @@ const DashboardPage = () => {
   const { therapist, loading: profileLoading } = useTherapistProfile();
   const [sessionsCount, setSessionsCount] = useState(0);
   const [clientsCount, setClientsCount] = useState(0);
+  const [monthlyRevenue, setMonthlyRevenue] = useState(0);
 
   const isTherapist = user?.role === 'therapist';
   const slug = therapist?.slug;
@@ -41,6 +43,14 @@ const DashboardPage = () => {
       listClientsAPI({ limit: 1 })
         .then((res) => {
           setClientsCount(res.data.meta?.total || 0);
+        })
+        .catch(() => {});
+
+      getAnalyticsOverviewAPI()
+        .then((res) => {
+          const stats = res.data?.stats;
+          const rev = stats?.currentMonthRevenue ?? stats?.totalRevenue ?? 0;
+          setMonthlyRevenue(rev);
         })
         .catch(() => {});
     }
@@ -111,7 +121,12 @@ const DashboardPage = () => {
           <StatCard label="Active Services" value={therapist?.services?.length || 1} icon="💼" subtitle="Consultation formats" />
           <StatCard label="Upcoming Sessions" value={sessionsCount} icon="📅" subtitle="Scheduled appointments" />
           <StatCard label="Total Clients" value={clientsCount} icon="👥" subtitle="Registered clinical clients" />
-          <StatCard label="Monthly Revenue" value="₹0" icon="₹" subtitle="Module 4 (Payments)" />
+          <StatCard
+            label="Monthly Revenue"
+            value={`₹${monthlyRevenue.toLocaleString('en-IN')}`}
+            icon="₹"
+            subtitle="Captured payments"
+          />
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 mb-8">
@@ -154,15 +169,15 @@ const DashboardPage = () => {
 
         <div className="card space-y-3">
           <div className="flex items-center gap-2">
-            <span className="text-xl">⏰</span>
-            <h2 className="text-base font-bold text-gray-900">Weekly Availability</h2>
+            <span className="text-xl">📝</span>
+            <h2 className="text-base font-bold text-gray-900">Clinical Documentation</h2>
           </div>
           <p className="text-xs text-gray-500 leading-relaxed">
-            Define your day-wise working hours, buffers, and block off upcoming leaves or vacation dates.
+            Write SOAP & DAP clinical notes, lock finalized sessions, and share client takeaways safely.
           </p>
           <div className="pt-2">
-            <Link to="/availability" className="btn-secondary text-xs">
-              Manage Hours →
+            <Link to="/notes" className="btn-secondary text-xs">
+              Clinical Notes →
             </Link>
           </div>
         </div>
@@ -170,7 +185,13 @@ const DashboardPage = () => {
 
       {/* Platform Build Status Card */}
       <div className="card space-y-3">
-        <h2 className="text-base font-bold text-gray-900">Platform Build Status</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-gray-900">Platform Build Status</h2>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-600"></span>
+            All Modules Complete (100%)
+          </span>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600">
           <p className="flex items-center gap-2">
             <span className="text-green-600 font-bold">✓</span>
@@ -188,13 +209,21 @@ const DashboardPage = () => {
             <span className="text-green-600 font-bold">✓</span>
             <span><strong>Module 3:</strong> Client CRM, Clinical Intake & Digital Consent</span>
           </p>
-          <p className="flex items-center gap-2 text-gray-400">
-            <span>○</span>
-            <span><strong>Module 4:</strong> Payments, Razorpay & Automated Invoicing (Next)</span>
+          <p className="flex items-center gap-2">
+            <span className="text-green-600 font-bold">✓</span>
+            <span><strong>Module 4:</strong> Payments, Razorpay & Automated Invoicing</span>
           </p>
-          <p className="flex items-center gap-2 text-gray-400">
-            <span>○</span>
+          <p className="flex items-center gap-2">
+            <span className="text-green-600 font-bold">✓</span>
             <span><strong>Module 5:</strong> Clinical Notes & TipTap Editor</span>
+          </p>
+          <p className="flex items-center gap-2">
+            <span className="text-green-600 font-bold">✓</span>
+            <span><strong>Module 6:</strong> Real-Time Chat & Multi-Channel Notifications</span>
+          </p>
+          <p className="flex items-center gap-2">
+            <span className="text-green-600 font-bold">✓</span>
+            <span><strong>Module 7:</strong> Subscription Tiers, Entitlements & Analytics</span>
           </p>
         </div>
       </div>
