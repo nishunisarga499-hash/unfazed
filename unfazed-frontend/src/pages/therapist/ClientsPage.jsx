@@ -280,13 +280,23 @@ const ClientsPage = () => {
 
                         {/* Actions */}
                         <td className="py-3 px-4 text-right">
-                          <Link
-                            to={`/clients/${client._id}`}
-                            className="btn-secondary text-[11px] py-1 px-2.5 inline-flex items-center gap-1"
-                          >
-                            <span>Profile</span>
-                            <span>→</span>
-                          </Link>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Link
+                              to={`/chat?clientId=${client._id}`}
+                              className="btn-secondary text-[11px] py-1 px-2.5 inline-flex items-center gap-1 border-primary-200 text-primary-700 hover:bg-primary-50"
+                              title="Start conversation with client"
+                            >
+                              <span>💬</span>
+                              <span>Chat</span>
+                            </Link>
+                            <Link
+                              to={`/clients/${client._id}`}
+                              className="btn-secondary text-[11px] py-1 px-2.5 inline-flex items-center gap-1"
+                            >
+                              <span>Profile</span>
+                              <span>→</span>
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     );

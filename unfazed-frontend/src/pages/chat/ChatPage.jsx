@@ -8,6 +8,7 @@ import {
   getConversationsAPI,
   getOrCreateConversationAPI,
 } from '../../api/chat';
+import { listClientsAPI } from '../../api/client';
 import clsx from 'clsx';
 
 const formatChatTimestamp = (dateStr) => {
@@ -33,11 +34,34 @@ const ChatPage = () => {
   const [activeConversation, setActiveConversation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isNewChatModalOpen, setIsNewChatModalOpen] = useState(false);
+  const [availableClients, setAvailableClients] = useState([]);
+  const [loadingClients, setLoadingClients] = useState(false);
 
   const isTherapist = user?.role === 'therapist';
   const targetClientId = searchParams.get('clientId');
   const targetTherapistId = searchParams.get('therapistId');
   const targetConversationId = searchParams.get('conversationId');
+
+  const openNewChatModal = async () => {
+    setIsNewChatModalOpen(true);
+    if (availableClients.length === 0) {
+      setLoadingClients(true);
+      try {
+        const res = await listClientsAPI({ limit: 50 });
+        setAvailableClients(res.data?.data?.clients || []);
+      } catch (err) {
+        console.error('Failed to load clients for new chat:', err);
+      } finally {
+        setLoadingClients(false);
+      }
+    }
+  };
+
+  const handleStartChatWithClient = async (client) => {
+    setIsNewChatModalOpen(false);
+    await initiateConversationWithPartner({ clientId: client._id });
+  };
 
   const fetchConversations = async () => {
     try {
@@ -159,6 +183,15 @@ const ChatPage = () => {
               End-to-end communication with your {isTherapist ? 'clients' : 'therapist'}.
             </p>
           </div>
+          {isTherapist && (
+            <button
+              onClick={openNewChatModal}
+              className="btn-primary text-xs flex items-center gap-1.5 py-2 px-3 shadow-sm"
+            >
+              <span>💬</span>
+              <span>New Conversation</span>
+            </button>
+          )}
         </div>
 
         {/* Main Chat Container */}
@@ -279,6 +312,66 @@ const ChatPage = () => {
           </div>
         </div>
       </div>
+
+      {/* New Conversation Modal for Therapist */}
+      {isNewChatModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-gray-100 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3 mb-4">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">💬</span>
+                <h3 className="text-base font-bold text-gray-900">Start New Conversation</h3>
+              </div>
+              <button
+                onClick={() => setIsNewChatModalOpen(false)}
+                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-gray-500 mb-3">
+              Select a client to initiate or resume an end-to-end conversation:
+            </p>
+
+            <div className="max-h-64 overflow-y-auto divide-y divide-gray-100 border border-gray-100 rounded-xl">
+              {loadingClients ? (
+                <div className="p-6 text-center text-xs text-gray-400">Loading clients...</div>
+              ) : availableClients.length === 0 ? (
+                <div className="p-6 text-center text-xs text-gray-400">No active clients found.</div>
+              ) : (
+                availableClients.map((client) => (
+                  <div
+                    key={client._id}
+                    onClick={() => handleStartChatWithClient(client)}
+                    className="p-3 flex items-center justify-between hover:bg-primary-50/60 cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-8 w-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                        {client.name?.[0] || 'C'}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-gray-900 truncate">{client.name}</p>
+                        <p className="text-[11px] text-gray-400 truncate">{client.email}</p>
+                      </div>
+                    </div>
+                    <span className="text-xs font-medium text-primary-600">Chat →</span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="mt-4 flex justify-end">
+              <button
+                onClick={() => setIsNewChatModalOpen(false)}
+                className="btn-secondary text-xs px-4 py-2"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </DashboardLayout>
   );
 };
