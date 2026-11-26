@@ -14,6 +14,8 @@ const schedulingRouter = require('./routes/scheduling');
 const clientsRouter = require('./routes/clients');
 const paymentsRouter = require('./routes/payments');
 const notesRouter = require('./routes/notes');
+const chatRouter = require('./routes/chat');
+const notificationsRouter = require('./routes/notifications');
 
 const app = express();
 
@@ -64,6 +66,8 @@ app.use('/api/payments', paymentsRouter);
 app.use('/payments', paymentsRouter); // Alias
 app.use('/api/api/payments', paymentsRouter); // Safety alias for double-prefix
 app.use('/api/notes', notesRouter);
+app.use('/api/chat', chatRouter);
+app.use('/api/notifications', notificationsRouter);
 
 // ── 404 Handler ────────────────────────────────────────────────────────────
 app.use((_req, res) => {

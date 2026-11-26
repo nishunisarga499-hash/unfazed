@@ -10,6 +10,11 @@ const { sendSuccess, sendError } = require('../utils/apiResponse');
 const { slugify } = require('../utils/slugify');
 const { addDays, parseISO, differenceInHours } = require('date-fns');
 const crypto = require('crypto');
+const {
+  notifyBookingConfirmed,
+  notifyBookingCancelled,
+  notifySessionCompleted,
+} = require('../services/notificationService');
 
 /**
  * GET /api/scheduling/availability
@@ -356,6 +361,15 @@ const bookSlot = asyncHandler(async (req, res) => {
     throw err;
   }
 
+  // Multi-channel booking confirmation notification
+  if (session.status === 'confirmed') {
+    const sessionObj = typeof session.toObject === 'function' ? session.toObject() : session;
+    notifyBookingConfirmed({
+      ...sessionObj,
+      therapist,
+    }).catch((notifErr) => console.error('Notification error on booking:', notifErr.message));
+  }
+
   return sendSuccess(res, {
     statusCode: 201,
     message: 'Appointment booked successfully!',
@@ -527,11 +541,56 @@ const cancelSession = asyncHandler(async (req, res) => {
   session.cancelledAt = new Date();
   await session.save();
 
+  // Multi-channel notification for cancellation
+  let populatedCancelSession = session;
+  try {
+    const query = Session.findById(session._id);
+    if (query && typeof query.populate === 'function') {
+      populatedCancelSession = await query.populate('therapist', 'name email phone');
+    }
+  } catch {
+    populatedCancelSession = session;
+  }
+  notifyBookingCancelled(populatedCancelSession || session, cancelledBy, cancellationReason).catch((err) =>
+    console.error('Notification error on cancel:', err.message)
+  );
+
   // Check waitlist and offer slot to next in queue
   checkAndOfferWaitlistSlot(session.therapist, session.slotStart);
 
   return sendSuccess(res, {
     message: 'Session cancelled successfully',
+    data: { session },
+  });
+});
+
+/**
+ * PATCH /api/scheduling/sessions/:id/complete
+ * Marks a session as completed and sends post-session follow-up notification.
+ */
+const completeSession = asyncHandler(async (req, res) => {
+  const session = await Session.findById(req.params.id).populate('therapist', 'name email phone');
+
+  if (!session) {
+    return sendError(res, { statusCode: 404, message: 'Session not found' });
+  }
+
+  // Therapist ownership check
+  if (req.user && session.therapist && session.therapist._id.toString() !== req.user._id.toString()) {
+    return sendError(res, { statusCode: 403, message: 'Not authorized to mark this session completed' });
+  }
+
+  session.status = 'completed';
+  session.completedAt = new Date();
+  await session.save();
+
+  // Multi-channel post-session follow-up notification
+  notifySessionCompleted(session).catch((err) =>
+    console.error('Notification error on complete:', err.message)
+  );
+
+  return sendSuccess(res, {
+    message: 'Session marked as completed',
     data: { session },
   });
 });
@@ -625,6 +684,7 @@ module.exports = {
   getSessionById,
   rescheduleSession,
   cancelSession,
+  completeSession,
   joinWaitlist,
   getWaitlist,
 };

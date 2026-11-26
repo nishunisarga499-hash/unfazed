@@ -552,6 +552,106 @@
           }
         }
       ]
+    },
+    {
+      "name": "Chat & Messaging",
+      "item": [
+        {
+          "name": "GET /api/chat/conversations",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/chat/conversations"
+          }
+        },
+        {
+          "name": "POST /api/chat/conversations (Init or Get)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"{{CLIENT_ID}}\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/chat/conversations"
+          }
+        },
+        {
+          "name": "GET /api/chat/conversations/:id/messages",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/chat/conversations/{{CONVERSATION_ID}}/messages?page=1&limit=50"
+          }
+        },
+        {
+          "name": "POST /api/chat/conversations/:id/messages (Send REST Fallback)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Hello, looking forward to our next session.\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/chat/conversations/{{CONVERSATION_ID}}/messages"
+          }
+        },
+        {
+          "name": "PATCH /api/chat/conversations/:id/read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/chat/conversations/{{CONVERSATION_ID}}/read"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "GET /api/notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/notifications?page=1&limit=20"
+          }
+        },
+        {
+          "name": "PATCH /api/notifications/:id/read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/notifications/{{NOTIFICATION_ID}}/read"
+          }
+        },
+        {
+          "name": "PATCH /api/notifications/read-all",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{TOKEN}}" }
+            ],
+            "url": "{{BASE_URL}}/api/notifications/read-all"
+          }
+        }
+      ]
     }
   ]
 }
