@@ -381,9 +381,22 @@ const redeemPackageSession = asyncHandler(async (req, res) => {
 const downloadInvoice = asyncHandler(async (req, res) => {
   const { paymentId } = req.params;
 
-  const payment = await Payment.findById(paymentId)
-    .populate('therapist')
-    .populate('client');
+  let payment = null;
+  try {
+    payment = await Payment.findById(paymentId)
+      .populate('therapist')
+      .populate('client');
+  } catch {}
+
+  if (!payment) {
+    const cleanId = paymentId.replace(/^session_/, '');
+    payment = await Payment.findOne({
+      $or: [{ session: cleanId }, { razorpayOrderId: cleanId }, { razorpayPaymentId: cleanId }],
+      status: 'captured',
+    })
+      .populate('therapist')
+      .populate('client');
+  }
 
   if (!payment) {
     return sendError(res, { statusCode: 404, message: 'Payment record not found' });

@@ -82,6 +82,9 @@ const BookingConfirmationPage = () => {
     getSessionByIdAPI(sessionId)
       .then((res) => {
         setSession(res.data.data.session);
+        if (res.data.data.payment) {
+          setPaymentInfo(res.data.data.payment);
+        }
         if (res.data.data.session?.status === 'cancelled') {
           setCancelled(true);
         }
@@ -315,18 +318,16 @@ const BookingConfirmationPage = () => {
 
                 <div>
                   {session.paymentStatus === 'paid' ? (
-                    (paymentInfo?._id || session.payment) && (
-                      <a
-                        href={paymentAPI.paymentAPI.getInvoiceDownloadUrl(
-                          paymentInfo?._id || session.payment
-                        )}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5 shadow-sm"
-                      >
-                        <span>📄</span> Download Invoice (PDF)
-                      </a>
-                    )
+                    <a
+                      href={paymentAPI.paymentAPI.getInvoiceDownloadUrl(
+                        paymentInfo?._id || session.payment || `session_${session._id}`
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5 shadow-sm"
+                    >
+                      <span>📄</span> Download Invoice (PDF)
+                    </a>
                   ) : (
                     <button
                       onClick={handlePayAdvance}

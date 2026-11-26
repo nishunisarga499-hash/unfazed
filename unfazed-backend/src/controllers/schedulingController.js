@@ -419,9 +419,13 @@ const getSessionById = asyncHandler(async (req, res) => {
     return sendError(res, { statusCode: 404, message: 'Session not found' });
   }
 
+  // Look up captured payment for session if any
+  const Payment = require('../models/Payment');
+  const payment = await Payment.findOne({ session: session._id, status: 'captured' });
+
   return sendSuccess(res, {
     message: 'Session retrieved',
-    data: { session },
+    data: { session, payment },
   });
 });
 
